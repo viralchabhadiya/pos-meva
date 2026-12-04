@@ -60,3 +60,4 @@ Money to give suppliers: **🏪 Suppliers**.
 - Always open the POS from the Desktop icon.
 - Never clear the browser's history / cookies / site data.
 - ☁️ green dot = data copied online (if sync is on).
+- **Mobile app:** Print opens Share — choose the **RawBT** app for a Bluetooth printer. Save backups to Google Drive from Share.

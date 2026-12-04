@@ -44,6 +44,16 @@ Use it when: 2+ billing PCs, owner wants to see data on mobile, or you want an a
 5. Phones/tablets on the same Wi-Fi can open `http://192.168.x.x:8080` and use the POS (add to home screen).
 6. Allow Node.js in the Windows Firewall prompt (Private network).
 
+### On normal web hosting (cPanel / PHP) — easiest online option
+Works on almost any cheap hosting with PHP 7.4+ (PDO SQLite is enabled on most hosts).
+1. Open `server-php/config.php`, change `'password' => 'change-this-password'` to your own password.
+2. Upload the whole `server-php` folder (File Manager or FTP) to your site, e.g. as `public_html/pos-sync`.
+3. Open `https://your-site.com/pos-sync/api/sync.php` in a browser → it should show `"ok":true`.
+4. POS → Settings → Online sync → Server address `https://your-site.com/pos-sync` (or the full `…/api/sync.php` address
+   if your host has no URL rewrite), Shop ID, password → Save.
+Data: `server-php/data/pos.sqlite` (blocked from the web by `.htaccess`), daily copy in `data/backups/`.
+Use **https** (free SSL in cPanel) — needed for the iPhone app and safer for everyone.
+
 ### On a cloud server (VPS)
 ```bash
 git clone https://github.com/<you>/pos-meva.git && cd pos-meva/server
@@ -57,7 +67,10 @@ Environment variables: `PORT`, `SYNC_PASSWORD`, `DATA_DIR`. Or edit `server/conf
 **How sync behaves:** works in background every minute and a few seconds after each change; if internet is off,
 billing continues and changes upload later. The ☁️ dot: grey = off, green = synced, orange = waiting, red = failed.
 
-## 6. Problems & fixes
+## 6. Apps (Windows installer, Mac, Android, iPhone)
+See **[APPS.md](APPS.md)** — where to download, how to install, how to build.
+
+## 7. Problems & fixes
 | Problem | Fix |
 |---|---|
 | Window opens but blank | Use Edge or Chrome (not Internet Explorer). Update the browser. |
@@ -67,4 +80,6 @@ billing continues and changes upload later. The ☁️ dot: grey = off, green = 
 | Sync failed: Wrong password | Copy the password from the server window or `server/config.json`. After 10 wrong tries wait 10 minutes. |
 | Sync failed: Failed to fetch | Server not running, wrong address, firewall, or PC not on same Wi-Fi. Open `http://address:8080/api/ping` in browser — it should show `"ok":true`. |
 | Bill numbers repeated on 2 PCs | Set different Counter codes. |
+| PHP sync: "Set a password in config.php first" | Edit `server-php/config.php` and change the password. |
+| PHP sync: "Data folder is not writable" | In File Manager give `server-php` folder permission 755 (or 775) so PHP can create `data/`. |
 | Forgot owner PIN | Open the browser console (F12) on the POS and run `CFG.pin='';saveCfg()` then reload. |

@@ -3,6 +3,26 @@
 All notable changes. Format: newest first. Versions follow `MAJOR.MINOR.PATCH`
 (the number is also in `APP_VERSION` in `app/app.js` and in the Settings footer).
 
+## [1.1.0] — 2026-12-04
+
+### Added
+- **Apps for every device** from the same POS code:
+  - Windows (installer + portable), Mac (dmg, Intel + Apple Silicon), Linux (AppImage, deb) with Electron (`desktop/`).
+  - Android (APK) and iOS (Xcode project / unsigned IPA) with Capacitor 9 (`mobile/`), app icon and splash screen.
+  - GitHub Actions workflow builds and tests everything; version tags publish a GitHub Release.
+- Desktop app: **⚡ print directly** to the default printer (no print window), weighing-scale port auto-select,
+  links open in the normal browser.
+- Mobile app: Print / Backup / Excel open the **Share** menu (RawBT for Bluetooth thermal printers, Drive, WhatsApp).
+- **PHP sync server** (`server-php/`) for normal cPanel hosting — one endpoint, SQLite, daily backup, wrong-password lock-out.
+- Sync address may be a direct `…/sync.php` URL.
+- PNG app icon (also for "Add to Home Screen").
+- Tests now assert every result and exit with an error on failure: web (56 checks), desktop/mobile bridges (12),
+  Node and PHP sync (15 each). New docs: APPS.md.
+
+### Fixed
+- WhatsApp phone number entry was limited to 9 digits; now 12 digits and keeps a leading 0.
+- Owner PIN can start with 0 and be up to 8 digits.
+
 ## [1.0.0] — 2026-12-04
 
 First release.

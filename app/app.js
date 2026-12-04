@@ -26,6 +26,23 @@ const t = (k, vars) => {
 };
 let LANG = 'en';
 
+/* Where are we running? Plain browser, desktop app (Electron) or mobile app (Capacitor) */
+const NATIVE = {
+  desktop: !!window.posDesktop,
+  mobile: !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())
+};
+/* mobile app: save a file and open the share sheet (WhatsApp, Drive, printer app…) */
+async function mobileShareFile(name, text) {
+  const P = window.Capacitor.Plugins || {};
+  if (!P.Filesystem || !P.Share) throw new Error('share not available');
+  const r = await P.Filesystem.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+  await P.Share.share({ title: name, files: [r.uri] });
+}
+async function mobileShareText(text) {
+  const P = window.Capacitor.Plugins || {};
+  if (P.Share) return P.Share.share({ text });
+}
+
 function fmtQty(q, u) {
   q = +q || 0;
   if (u === 'kg') return q < 1 ? Math.round(q * 1000) + ' ' + t('u_g') : (+q.toFixed(3)) + ' ' + t('u_kg');
@@ -257,13 +274,13 @@ function npKey(k) {
   if (k === 'C') v = '';
   else if (k === 'B') v = v.slice(0, -1);
   else if (k === '.') { if (NP.decimal && !v.includes('.')) v = (v || '0') + '.'; }
-  else if (v.replace('.', '').length < 9) v = (v === '0' ? '' : v) + k;
+  else if (v.replace('.', '').length < (NP.maxLen || 9)) v = (v === '0' && !NP.keepZero ? '' : v) + k;
   NP.val = v; NP.update();
 }
 /* generic "type a number" popup */
 function askNumber(o) {
   NP = {
-    val: o.value != null && o.value !== '' ? String(o.value) : '', decimal: o.decimal !== false,
+    val: o.value != null && o.value !== '' ? String(o.value) : '', decimal: o.decimal !== false, maxLen: o.maxLen, keepZero: o.keepZero,
     update() {
       const v = NP.val;
       $('#npv').textContent = o.mask ? '●'.repeat(v.length) || '—' : (v || '0');
@@ -292,7 +309,7 @@ let UNLOCKED = false;
 function needPin(cb) {
   if (!CFG.pin || UNLOCKED) return cb();
   askNumber({
-    title: t('enter_pin'), icon: '🔒', decimal: false, mask: true,
+    title: t('enter_pin'), icon: '🔒', decimal: false, mask: true, maxLen: 8, keepZero: true,
     onOk: (n, v) => {
       if (v === String(CFG.pin)) { UNLOCKED = true; closeModal(); renderTop(); cb(); }
       else { beep(200, 0.25); toast('❌ ' + t('wrong_pin'), 'err'); NP.val = ''; NP.update(); }
@@ -674,9 +691,14 @@ function billHtml(s) {
     <div class="c" style="font-size:10px;margin-top:4px">.</div></div>`;
 }
 function printBill(s) {
+  // mobile app: share the bill text (to a Bluetooth printer app like RawBT, WhatsApp, etc.)
+  if (NATIVE.mobile) { mobileShareText(billText(s)).catch(() => {}); return; }
   const el = $('#print');
   el.innerHTML = billHtml(s); el.className = 'p' + (CFG.paper || '80');
-  setTimeout(() => window.print(), 60);
+  setTimeout(() => {
+    if (NATIVE.desktop) window.posDesktop.print({ silent: !!CFG.silentPrint }).catch(e => toast('❌ ' + e, 'err'));
+    else window.print();
+  }, 60);
 }
 function billText(s) {
   const lines = [`*${CFG.shop}*`, `${t('bill_no')}: ${s.no} | ${fmtDate(s.date)}`, ''];
@@ -691,7 +713,9 @@ function billText(s) {
 function waOpen(phone, text) {
   let p = String(phone || '').replace(/\D/g, '');
   if (p.length === 10) p = '91' + p;
-  window.open('https://wa.me/' + p + '?text=' + encodeURIComponent(text), '_blank');
+  const url = 'https://wa.me/' + p + '?text=' + encodeURIComponent(text);
+  if (NATIVE.mobile) location.href = url; // the app hands web links to WhatsApp / browser
+  else window.open(url, '_blank');
 }
 
 /* =====================================================================
@@ -1153,6 +1177,7 @@ function rReport() {
   }
 }
 function download(name, text, type) {
+  if (NATIVE.mobile) { mobileShareFile(name, text).catch(e => toast('❌ ' + e.message, 'err')); return; }
   const blob = new Blob([text], { type: type || 'text/plain' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
@@ -1193,7 +1218,8 @@ function rSettings() {
     <label class="chk"><input type="checkbox" id="sAuto" ${CFG.autoPrint ? 'checked' : ''}> 🖨️ ${t('auto_print')}</label>
     <label class="chk"><input type="checkbox" id="sGst" ${CFG.gstOn ? 'checked' : ''}> 🧾 ${t('gst_on_bill')}</label>
     <label class="chk"><input type="checkbox" id="sQr" ${CFG.printQr ? 'checked' : ''}> 🔳 ${t('qr_on_bill')}</label>
-    </div><div class="row" style="margin-top:8px"><button class="btn" data-act="testPrint">🖨️ ${t('test_print')}</button></div></div>
+    ${NATIVE.desktop ? `<label class="chk"><input type="checkbox" id="sSilent" ${CFG.silentPrint ? 'checked' : ''}> ⚡ ${t('silent_print')}</label>` : ''}
+    </div>${NATIVE.mobile ? `<p class="muted">📱 ${t('mobile_print_help')}</p>` : ''}<div class="row" style="margin-top:8px"><button class="btn" data-act="testPrint">🖨️ ${t('test_print')}</button></div></div>
   <div class="card sec"><h3>⚖️ ${t('scale')}</h3><div class="form">
     <label class="chk"><input type="checkbox" id="sScale" ${CFG.scale ? 'checked' : ''}> ⚖️ ${t('scale_use')}</label>
     <label>Baud rate<select id="sBaud">${[2400, 4800, 9600, 19200, 38400, 115200].map(b => `<option ${+CFG.baud === b ? 'selected' : ''}>${b}</option>`).join('')}</select></label></div>
@@ -1227,7 +1253,7 @@ function saveSettings() {
     shop: $('#sShop').value.trim() || 'My Shop', phone: $('#sPhone').value.trim(), addr: $('#sAddr').value.trim(),
     gstin: $('#sGstin').value.trim(), upi: $('#sUpi').value.trim(), footer: $('#sFooter').value.trim(),
     paper: $('#sPaper').value, billLang: $('#sBillLang').value, autoPrint: $('#sAuto').checked, gstOn: $('#sGst').checked,
-    printQr: $('#sQr').checked, scale: $('#sScale').checked, baud: +$('#sBaud').value,
+    printQr: $('#sQr').checked, silentPrint: $('#sSilent') ? $('#sSilent').checked : !!CFG.silentPrint, scale: $('#sScale').checked, baud: +$('#sBaud').value,
     pin: $('#sPin').value.replace(/\D/g, ''), dev: $('#sDev').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
   });
   saveCfg(); if (CFG.pin) UNLOCKED = true;
@@ -1284,7 +1310,8 @@ async function syncNow(silent) {
   try {
     const changes = [];
     for (const c of COLS) for (const r of DB.raw(c)) if (r._d) { const x = { ...r }; delete x._d; changes.push({ c, r: x }); }
-    const res = await fetch(y.url.replace(/\/+$/, '') + '/api/sync', {
+    const base = y.url.replace(/\/+$/, '');
+    const res = await fetch(/\.php$/i.test(base) ? base : base + '/api/sync', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ shop: y.shop, key: y.key, since: DB.getKV('syncRev', 0), changes })
     });
@@ -1355,7 +1382,7 @@ const ACT = {
     const s = DB.get('sales', el.dataset.id); if (!s) return;
     const c = s.cust && DB.get('customers', s.cust);
     if (c && c.phone) return waOpen(c.phone, billText(s));
-    askNumber({ title: 'WhatsApp ' + t('phone'), icon: '📲', decimal: false, onOk: (v, raw) => { if (raw.length < 10) return toast('⚠️ ' + t('enter_phone'), 'err'); closeModal(); waOpen(raw, billText(s)); } });
+    askNumber({ title: 'WhatsApp ' + t('phone'), icon: '📲', decimal: false, maxLen: 12, keepZero: true, onOk: (v, raw) => { if (raw.length < 10) return toast('⚠️ ' + t('enter_phone'), 'err'); closeModal(); waOpen(raw, billText(s)); } });
   },
   viewBill: el => viewBill(el.dataset.id),
   cancelBill: el => needPin(() => confirmBox(t('cancel_confirm'), () => { DB.del('sales', el.dataset.id); toast('✅ ' + t('cancelled'), 'ok'); render(); }, true)),
@@ -1434,7 +1461,7 @@ document.addEventListener('keydown', e => {
 /* =====================================================================
  * 17. Start
  * ===================================================================== */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 async function start() {
   try { await DB.open(); await DB.load(); }
   catch (e) {

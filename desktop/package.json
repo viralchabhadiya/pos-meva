@@ -1,0 +1,57 @@
+{
+  "name": "sukhameva-pos",
+  "productName": "Sukhameva POS",
+  "version": "1.1.0",
+  "description": "Sukhameva POS - billing and stock for dry fruit shops",
+  "author": "Sukhameva POS",
+  "license": "MIT",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "copy-app": "node copy-app.js",
+    "start": "npm run copy-app && electron .",
+    "dist": "npm run copy-app && electron-builder --publish never",
+    "dist:win": "npm run copy-app && electron-builder --win --publish never",
+    "dist:mac": "npm run copy-app && electron-builder --mac --publish never",
+    "dist:linux": "npm run copy-app && electron-builder --linux --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "in.sukhameva.pos",
+    "productName": "Sukhameva POS",
+    "artifactName": "SukhamevaPOS-${version}-${os}-${arch}.${ext}",
+    "files": ["main.js", "preload.js", "www/**/*"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.png"
+    },
+    "portable": { "artifactName": "SukhamevaPOS-${version}-portable.${ext}" },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Sukhameva POS"
+    },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["x64", "arm64"] }],
+      "category": "public.app-category.business",
+      "icon": "build/icon.png",
+      "identity": "-"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Office",
+      "icon": "build/icon.png",
+      "maintainer": "Sukhameva POS"
+    }
+  }
+}

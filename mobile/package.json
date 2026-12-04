@@ -1,0 +1,27 @@
+{
+  "name": "sukhameva-pos-mobile",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Sukhameva POS - Android & iOS app (Capacitor wrapper of ../app)",
+  "scripts": {
+    "copy-app": "node copy-app.js",
+    "add:android": "npm run copy-app && cap add android && node patch-native.js android",
+    "add:ios": "npm run copy-app && cap add ios && node patch-native.js ios",
+    "icons": "capacitor-assets generate --iconBackgroundColor \"#7a3e12\" --iconBackgroundColorDark \"#7a3e12\" --splashBackgroundColor \"#fff8ee\" --splashBackgroundColorDark \"#fff8ee\"",
+    "sync": "npm run copy-app && cap sync",
+    "apk": "npm run sync && cd android && ./gradlew assembleDebug",
+    "open:android": "cap open android",
+    "open:ios": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.0.0"
+  }
+}

@@ -66,7 +66,14 @@
 ✅ weighing scale on/off, baud rate · ✅ owner PIN, counter code · ✅ backup download, restore, reminder ·
 ✅ online sync settings, last sync, pending count, sync now · ✅ add sample items, delete all data (double confirm + PIN).
 
+## 📲 Apps
+✅ Windows installer + portable (Electron) · ✅ Mac dmg (Intel + Apple Silicon) · ✅ Linux AppImage / deb ·
+✅ Android APK · ✅ iOS project / unsigned IPA (Capacitor) · ✅ desktop: direct (silent) printing, scale, links open in browser ·
+✅ mobile: print/backup/Excel via Share menu (RawBT for Bluetooth printers, Drive, WhatsApp) · ✅ app icon & splash ·
+✅ all apps built by GitHub Actions; tagged versions published as GitHub Releases.
+
 ## 🌐 Platform
 ✅ Works offline from a file · ✅ English / Gujarati / Hindi · ✅ big touch-friendly UI, works on touch screens, tablets, mobiles ·
 ✅ data in IndexedDB (persistent storage requested) · ✅ installable PWA when opened from the server ·
-✅ optional sync server: LAN or cloud, many PCs/mobiles, per-shop data, daily server backups, wrong-password lock-out.
+✅ optional sync server: LAN or cloud, many PCs/mobiles, per-shop data, daily server backups, wrong-password lock-out ·
+✅ PHP sync for normal cPanel hosting (single endpoint + SQLite).

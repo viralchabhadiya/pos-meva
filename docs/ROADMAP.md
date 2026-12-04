@@ -18,4 +18,5 @@ Priority is decided by shop feedback. Keep the "very simple" rule: a new feature
 - Owner dashboard page on the server for many shops / branches.
 - GST reports (GSTR-1 summary, HSN summary), B2B tax invoice format.
 - Barcode label printing for packets.
-- Desktop installer (Electron/Tauri) if a shop cannot use Edge app mode.
+- Code-signed Windows/Mac apps and Play Store / App Store listing.
+- Bluetooth thermal printing directly from the Android app (no RawBT needed).

@@ -1,0 +1,11 @@
+# Lets the POS use  https://your-site/pos-sync  as the server address (calls /api/sync).
+Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^api/sync/?$ api/sync.php [L]
+  RewriteRule ^api/ping/?$ api/sync.php [L]
+  RewriteRule ^(config\.php|data/) - [F,L]
+</IfModule>
+<Files "config.php">
+  Require all denied
+</Files>

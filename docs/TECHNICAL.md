@@ -16,6 +16,16 @@
 - Popups use `openModal()`. Number input uses the `NP` object (`askNumber()`), also driven by the physical keyboard.
 - Text: `t('key')` from `app/i18n.js`, fallback English.
 
+## Platforms
+`app/` is the single source. Wrappers copy it in at build time:
+- `desktop/` Electron: `main.js` (window, external links, print IPC, serial port picker), `preload.js` exposes
+  `window.posDesktop.print({silent})`. Context isolation + sandbox on, no Node in the page.
+- `mobile/` Capacitor 9: `copy-app.js` → `www/`, `patch-native.js` (cleartext http on Android, ATS on iOS),
+  plugins `@capacitor/filesystem` + `@capacitor/share` used through `window.Capacitor.Plugins` (no bundler needed).
+- In `app.js`, `NATIVE.desktop` / `NATIVE.mobile` switch print, file download and WhatsApp behaviour.
+- `server-php/api/sync.php`: same protocol as `server/server.js`, stored in SQLite (`records(shop,col,id,rev,updated_at,data)`),
+  daily `VACUUM INTO` backup. The client posts straight to a URL ending in `.php`, otherwise to `<url>/api/sync`.
+
 ## Data model
 All records: `id` (string), `updatedAt` (ms), `_d` (1 = needs upload, local only), `deleted` (1 = soft delete).
 
@@ -63,9 +73,10 @@ Seed items use fixed ids (`p_kaju`…) and `updatedAt: 1` so fresh PCs never cre
 kg (or grams if the line ends with `g`).
 
 ## Adding a feature (checklist)
-1. Data: new fields are fine (old records just lack them). New collection → add to `COLS` in app.js **and** server.js,
+1. Data: new fields are fine (old records just lack them). New collection → add to `COLS` in app.js, server.js **and** server-php/api/sync.php,
    bump the IndexedDB version in `DB.open` with an `onupgradeneeded` store creation.
 2. UI text → `app/i18n.js` in en/gu/hi.
 3. Buttons → `data-act` + entry in `ACT`.
 4. Owner-only → wrap in `needPin()`.
-5. Tests → extend `tests/e2e.test.js`; update CHANGELOG, FEATURES, APP_VERSION, `sw.js` cache name.
+5. Tests → extend `tests/e2e.test.js`; update CHANGELOG, FEATURES, APP_VERSION, `sw.js` cache name and the
+   `version` in `desktop/package.json` + `mobile/package.json`.

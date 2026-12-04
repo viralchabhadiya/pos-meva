@@ -2,6 +2,8 @@
  * To add/change a word: edit the same key in all three blocks. Missing words fall back to English. */
 const I18N = {
 en: {
+  silent_print: 'Print directly on default printer (no print window)',
+  mobile_print_help: 'On mobile, Print opens Share: choose a printer app (e.g. RawBT for Bluetooth printers) or WhatsApp.',
   nav_sell: 'Sell', nav_bills: 'Bills', nav_stock: 'Stock', nav_cust: 'Khata', nav_exp: 'Expense', nav_report: 'Report', nav_settings: 'Settings',
   cat_dry: 'Dry Fruits', cat_dates: 'Dates', cat_seeds: 'Seeds', cat_berry: 'Berries', cat_roast: 'Roasted / Masala', cat_gift: 'Gift Box / Packs', cat_other: 'Other',
   u_g: 'g', u_kg: 'kg', u_pcs: 'pcs',
@@ -68,6 +70,8 @@ en: {
 },
 
 gu: {
+  silent_print: 'સીધું ડિફોલ્ટ પ્રિન્ટર પર છાપો (પ્રિન્ટ વિન્ડો વગર)',
+  mobile_print_help: 'મોબાઇલમાં પ્રિન્ટ દબાવતા શેર ખુલશે: પ્રિન્ટર એપ (જેમ કે બ્લૂટૂથ પ્રિન્ટર માટે RawBT) કે WhatsApp પસંદ કરો.',
   nav_sell: 'વેચાણ', nav_bills: 'બિલ', nav_stock: 'સ્ટોક', nav_cust: 'ખાતું', nav_exp: 'ખર્ચ', nav_report: 'રિપોર્ટ', nav_settings: 'સેટિંગ',
   cat_dry: 'ડ્રાય ફ્રૂટ', cat_dates: 'ખજૂર', cat_seeds: 'બીજ', cat_berry: 'બેરી', cat_roast: 'શેકેલા / મસાલા', cat_gift: 'ગિફ્ટ બોક્સ / પેકેટ', cat_other: 'બીજું',
   u_g: 'ગ્રામ', u_kg: 'કિલો', u_pcs: 'નંગ',
@@ -134,6 +138,8 @@ gu: {
 },
 
 hi: {
+  silent_print: 'सीधे डिफ़ॉल्ट प्रिंटर पर छापें (प्रिंट विंडो के बिना)',
+  mobile_print_help: 'मोबाइल में प्रिंट दबाने पर शेयर खुलेगा: प्रिंटर ऐप (जैसे ब्लूटूथ प्रिंटर के लिए RawBT) या WhatsApp चुनें.',
   nav_sell: 'बिक्री', nav_bills: 'बिल', nav_stock: 'स्टॉक', nav_cust: 'खाता', nav_exp: 'खर्चा', nav_report: 'रिपोर्ट', nav_settings: 'सेटिंग',
   cat_dry: 'ड्राई फ्रूट', cat_dates: 'खजूर', cat_seeds: 'बीज', cat_berry: 'बेरी', cat_roast: 'भुने / मसाला', cat_gift: 'गिफ्ट बॉक्स / पैकेट', cat_other: 'अन्य',
   u_g: 'ग्राम', u_kg: 'किलो', u_pcs: 'नग',

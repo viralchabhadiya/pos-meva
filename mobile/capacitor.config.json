@@ -1,0 +1,8 @@
+{
+  "appId": "in.sukhameva.pos",
+  "appName": "Sukhameva POS",
+  "webDir": "www",
+  "server": { "androidScheme": "https", "cleartext": true },
+  "android": { "allowMixedContent": true },
+  "ios": { "contentInset": "always" }
+}

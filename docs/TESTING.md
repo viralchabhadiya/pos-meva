@@ -3,10 +3,13 @@
 ## Automated (developer)
 Needs Node 18+ and Playwright with Chromium.
 ```bash
-node tests/e2e.test.js    # full shop day in one browser
-node tests/sync.test.js   # sync server + two browsers
+node tests/e2e.test.js              # full shop day in one browser (56 checks)
+node tests/native.test.js           # desktop-app and mobile-app code paths (12 checks)
+node tests/sync.test.js             # Node sync server + two browsers (15 checks)
+BACKEND=php node tests/sync.test.js # same with the PHP sync server (needs php with pdo_sqlite)
 ```
-Both print what they checked and end with `ERRORS []`. Screenshots go to `tests/out/`.
+Each prints ✔ / ✖ per check and ends with `RESULT: PASS` (exit code 0) or `RESULT: FAIL` (exit code 1).
+Screenshots go to `tests/out/`. GitHub Actions runs all of them on every push before building the apps.
 
 `e2e.test.js` covers: product tiles, weight entry (250 g = ₹225), rupee entry (₹200 badam = 250 g), pack sale,
 cash with change, print call, udhaar with new customer and part payment, bills list & view, stock after sale,
@@ -37,3 +40,6 @@ const en=Object.keys(I18N.en);for(const L of ['gu','hi'])console.log(L,'missing:
 - [ ] Backup file downloads; restore on another PC shows same bills.
 - [ ] Close and reopen PC → data still there.
 - [ ] (If sync) two PCs with counter codes A and B; bill on A appears on B within a minute.
+- [ ] Windows app: installs, Desktop icon, print + ⚡ direct print, WhatsApp opens in browser.
+- [ ] Android app: installs from APK, Print → Share → RawBT prints, Backup → Drive, sync with server address.
+- [ ] iPhone (if signed): opens, bills, sync over https.
