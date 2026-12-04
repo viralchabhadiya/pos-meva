@@ -1,0 +1,7 @@
+server/data/
+server/config.json
+node_modules/
+*.log
+.DS_Store
+test-results/
+tests/out/
