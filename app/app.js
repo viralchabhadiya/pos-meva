@@ -881,7 +881,7 @@ function editProd(id) {
       <label>💰 ${t('sell_price')} (₹)<input id="pfPrice" type="number" step="any" value="${p ? p.price : ''}"></label>
       <label>🏭 ${t('wholesale_price')} (₹)<input id="pfWprice" type="number" step="any" value="${p && num(p.wprice) ? p.wprice : ''}" placeholder="${t('optional')}"></label>
       <label>🏷️ ${t('buy_price')} (₹) <small class="muted" id="pfCostHint">${p && isCombo(p) ? t('pack_cost_hint') : ''}</small><input id="pfCost" type="number" step="any" value="${p ? p.cost : ''}"></label>
-      <label>📦 ${t('in_stock')}<input id="pfStock" type="number" step="any" value="${p ? sm[p.id] || 0 : 0}"></label>
+      <label>📦 ${t('in_stock')}${p && isCombo(p) ? ` <small class="muted">(${t('can_make')})</small>` : ''}<input id="pfStock" type="number" step="any" value="${p ? sm[p.id] || 0 : 0}" ${p && isCombo(p) ? 'disabled' : ''}></label>
       <label>⚠️ ${t('low_alert')}<input id="pfLow" type="number" step="any" value="${p ? p.low : 2}"></label>
       <label>🧾 GST %<select id="pfGst">${[0, 5, 12, 18].map(g => `<option ${num(p ? p.gst : 5) === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
       <label>🔢 ${t('barcode')}<input id="pfCode" value="${esc(p ? p.barcode || '' : '')}"></label>
@@ -936,7 +936,9 @@ function drawCombo() {
       <button type="button" class="btn small" data-act="comboDel" data-i="${i}">✖</button></div>`;
   }).join('');
   document.querySelectorAll('#comboRows select').forEach(sel => sel.addEventListener('change', () => { readCombo(); drawCombo(); }));
+  document.querySelectorAll('#comboRows input').forEach(inp => inp.addEventListener('input', readCombo));
   const h = $('#pfCostHint'); if (h) h.textContent = PCOMBO.length ? t('pack_cost_hint') : '';
+  const st = $('#pfStock'); if (st) st.disabled = PCOMBO.length > 0;
 }
 function saveProd(id) {
   const en = $('#pfEn').value.trim();
