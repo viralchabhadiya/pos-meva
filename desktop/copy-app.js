@@ -5,4 +5,6 @@ const src = path.join(__dirname, '..', 'app');
 const dst = path.join(__dirname, 'www');
 fs.rmSync(dst, { recursive: true, force: true });
 fs.cpSync(src, dst, { recursive: true });
-console.log('Copied app ->', dst);
+fs.mkdirSync(path.join(__dirname, 'lib'), { recursive: true });
+fs.copyFileSync(path.join(__dirname, '..', 'server', 'smtp.js'), path.join(__dirname, 'lib', 'smtp.js'));
+console.log('Copied app ->', dst, '+ lib/smtp.js');

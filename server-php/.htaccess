@@ -4,6 +4,7 @@ Options -Indexes
   RewriteEngine On
   RewriteRule ^api/sync/?$ api/sync.php [L]
   RewriteRule ^api/ping/?$ api/sync.php [L]
+  RewriteRule ^api/email/?$ api/email.php [L]
   RewriteRule ^(config\.php|data/) - [F,L]
 </IfModule>
 <Files "config.php">

@@ -2,81 +2,99 @@
 
 ## Architecture
 ```
-┌──────────────── Shop PC (offline) ────────────────┐        ┌──── optional ────┐
-│ Edge/Chrome  →  app/index.html (file://)           │  HTTP  │ server/server.js │
-│   app.js  ── in-memory Maps ── IndexedDB           │ ─────► │  data/<shop>.json │
-│   (all logic, render, print, QR)                   │ /api/  │  data/backups/    │
-└────────────────────────────────────────────────────┘  sync  └──────────────────┘
+┌──────── Any device (offline) ─────────┐              ┌────── optional ───────┐
+│ app/ (HTML + CSS + plain JS)          │   HTTPS/HTTP  │ server/server.js (Node)│
+│  in-memory Maps ⇄ IndexedDB           │ ── /api/sync ─▶│  data/<shop>.json      │
+│  scanner, print, labels, QR, voice    │ ── /api/email ▶│  smtp.js → mail server │
+│ wrapped by: desktop/ (Electron)       │              │ or server-php/ (SQLite) │
+│             mobile/  (Capacitor 9)    │              └────────────────────────┘
+└───────────────────────────────────────┘
 ```
-- **No build, no dependencies.** `app/lib/qrcode.js` (MIT) is the only third-party file.
-- At start, every IndexedDB store is loaded into a `Map` (`DB.mem`). Reads are synchronous; writes go to memory and
-  are written to IndexedDB in the background (`DB.put`). A small shop's data (tens of thousands of bills) fits easily.
-- UI: each screen is a function (`rSell`, `rBills`, …) that writes HTML into `#main`. All buttons carry
-  `data-act="name"` and are handled by one click listener → `ACT[name](el)`.
-- Popups use `openModal()`. Number input uses the `NP` object (`askNumber()`), also driven by the physical keyboard.
-- Text: `t('key')` from `app/i18n.js`, fallback English.
+No build step, no npm packages in the POS. The only third-party code: `lib/qrcode.js` (MIT), `lib/icons.js` (Lucide, ISC),
+fonts (Hind, OFL).
 
-## Platforms
-`app/` is the single source. Wrappers copy it in at build time:
-- `desktop/` Electron: `main.js` (window, external links, print IPC, serial port picker), `preload.js` exposes
-  `window.posDesktop.print({silent})`. Context isolation + sandbox on, no Node in the page.
-- `mobile/` Capacitor 9: `copy-app.js` → `www/`, `patch-native.js` (cleartext http on Android, ATS on iOS),
-  plugins `@capacitor/filesystem` + `@capacitor/share` used through `window.Capacitor.Plugins` (no bundler needed).
-- In `app.js`, `NATIVE.desktop` / `NATIVE.mobile` switch print, file download and WhatsApp behaviour.
-- `server-php/api/sync.php`: same protocol as `server/server.js`, stored in SQLite (`records(shop,col,id,rev,updated_at,data)`),
-  daily `VACUUM INTO` backup. The client posts straight to a URL ending in `.php`, otherwise to `<url>/api/sync`.
+## Code map (`app/`)
+| File | What is in it |
+|---|---|
+| `index.html` | shell: side menu, top bar, `#main`, `#modal`, `#toast`, `#print`; loads the scripts below in order |
+| `style.css`, `fonts.css` | design system (see DESIGN.md), print styles for bills / labels / lists |
+| `i18n.js` | all words in `en`, `gu`, `hi` (439 keys, checked by `tests/i18n.check.js`) |
+| `lib/barcode.js` | EAN-13 and Code 128 → SVG (own code), check digits |
+| `js/core.js` | helpers (`money`, `fmtQty`, `t`, `asciiDigits`), `DB` (IndexedDB + Maps + `ver`), settings `CFG`, sample items, **all calculations**: `stockMap`, `balances`, `salePays`, `nextNo`, `returnedQty`, `supplierTotals`, `expiryAlerts`, barcode helpers (`newItemCode`, `newPlu`, `weightLabelCode`, `parseWeightLabel`), `calcReport`, `openingCash` |
+| `js/ui.js` | icons `ic()`, toast, beep, `speak()`, dialogs `openModal`/`dlg`/`askNumber`/`confirmBox`, number pad, `needPin`, app shell, `ACT` click registry, **barcode scanner capture**, keyboard, download/share |
+| `js/print.js` | `billHtml`, `printBill`, `printHtml`, labels, lists, WhatsApp text, UPI link & QR |
+| `js/sell.js` | sell screen, cart, quantity dialog, scale reading, customer picker, hold/resume, payment dialog, `finishSale` |
+| `js/bills.js` | bills list & filters, bill window, cancel, returns |
+| `js/stock.js` | items, item window, item form (packs), stock in / wastage, make packets, labels, suppliers, history, rate list, change rates, order list |
+| `js/khata.js` | customers, ledger, money received, reminders |
+| `js/expense.js` | expenses |
+| `js/report.js` | report screen, CSV, email report content, day close |
+| `js/settings.js` | settings sections, backup / restore, first-run wizard |
+| `js/sync.js` | sync, sync status, email outbox, daily auto email |
+| `js/main.js` | start-up, timers, `APP_VERSION` |
 
-## Data model
-All records: `id` (string), `updatedAt` (ms), `_d` (1 = needs upload, local only), `deleted` (1 = soft delete).
+Every button has `data-act="name"`; one click listener calls `ACT[name](element, event)`. Screens are `RENDER.<screen>()`.
+
+## Data (IndexedDB `sukhamevaPOS` v2)
+All records: `id`, `updatedAt` (ms), `_d` (1 = not uploaded yet), `deleted` (soft delete).
 
 | Store | Fields |
 |---|---|
-| `products` | `name{en,gu,hi}`, `cat`, `unit` (`kg`/`pcs`), `price`, `wprice`, `cost`, `gst`, `hsn`, `barcode`, `icon`, `img` (data URL 160 px), `opening`, `low`, `active`, `sort`, `combo[{pid,q}]` |
-| `sales` | `no`, `date`, `items[{pid,nm,icon,u,q,r,a,c,g,tx,hsn,cb}]`, `sub`, `disc`, `round`, `total`, `mode` (`cash/upi/card/credit`), `paid`, `due`, `given`, `cust`, `custName`, `custGst`, `tax`, `dev` |
-| `customers` | `name`, `phone`, `addr`, `gstin`, `opening` (old udhaar), `type` (`retail/wholesale`), `limit`, `created` |
-| `payments` | `cust`, `amt`, `mode`, `date`, `note` — udhaar received |
-| `stock` | `pid`, `type` (`in/waste/adjust`), `qty` (+/−, kg or pcs), `date`, `rate`, `amount`, `supplier`, `paid`, `exp` (YYYY-MM-DD), `reason`, `note` |
+| `products` | `name{en,gu,hi}`, `cat`, `unit` (`kg`/`pcs`), `price`, `wprice`, `mrp`, `cost`, `gst`, `hsn`, `barcode`, `plu`, `shelf` (days), `icon`, `img`, `opening`, `low`, `active`, `sort`, `combo[{pid,q}]`, `packMode` (`pre`/`onsale`) |
+| `sales` | `no`, `kind` (`return`), `ret` (original bill id), `date`, `items[{pid,nm,icon,u,q,r,a,c,g,tx,hsn,mrp,cb}]`, `sub`, `disc`, `round`, `total`, `mode` (`cash/upi/card/credit/split`), `pays{cash,upi,card}`, `paid`, `due`, `given`, `bal` (customer udhaar after this bill), `cust`, `custName`, `custGst`, `tax`, `dev` |
+| `customers` | `name`, `phone`, `addr`, `gstin`, `type` (`retail`/`wholesale`), `opening`, `limit`, `created` |
+| `payments` | `cust`, `amt`, `mode` (`cash`/`upi`), `date`, `note` — udhaar received |
+| `stock` | `pid`, `type` (`in`/`waste`/`adjust`/`pack`), `qty` (±), `date`, `rate`, `amount`, `supplier`, `paid`, `payMode` (`cash` = from galla / `bank`), `exp`, `reason`, `ref`, `note` |
 | `expenses` | `cat`, `amt`, `date`, `note` |
-| `supay` | `sup` (supplier name), `amt`, `date`, `note` |
-| `kv` | `settings` (CFG), `seeded`, `syncRev`, `lastSync`, `lastBackup` |
+| `supay` | `sup`, `amt`, `mode` (`cash`/`bank`), `date`, `note` |
+| `closings` | `day` (YYYY-MM-DD), `dev`, `opening`, `expected`, `counted`, `diff`, `keep`, `notes{500:n,…}`, `sale`, `cash`, `upi`, `card`, `note` |
+| `kv` | `settings`, `seeded`, `setupDone`, `cart` (open bill), `held` (bills on hold), `outbox` (emails waiting), `syncRev`, `lastSync`, `lastBackup`, `lastAutoMail`, `lastScan` |
 
-Item line: `q` quantity (kg for weight items), `r` rate, `a` amount, `c` unit cost at sale time, `g` GST %, `tx` GST amount
-in the line (after bill discount), `cb` pack contents snapshot.
+Equations kept by every bill (sales and returns): `total = sub − disc + round`, `due = total − paid`, `paid = pays.cash + pays.upi + pays.card`.
+Returns are stored with negative quantities and amounts, so every sum (stock, udhaar, report) works without special cases.
 
-### Derived values (never stored)
-- `stockMap()` = opening + Σ stock.qty − Σ sold qty (packs subtract their contents). Pack "stock" = how many can be made.
+### Derived numbers (never stored → sync can never make them wrong)
+- `stockMap()` = opening + Σ stock.qty − Σ sold qty (made-when-sold packs subtract their contents; returns add back).
 - `balances()` = customer.opening + Σ sale.due − Σ payments.
-- `supplierTotals()` = Σ stock-in amount − Σ paid at entry − Σ supay.
-- Profit (report) = Σ total − Σ GST − Σ (cost × qty) − expenses − wastage × buy price.
+- Both are cached until `DB.ver` changes (every save, load, restore, sync).
+- Profit = Σ total − GST − Σ (unit cost × qty) − expenses − wastage × full unit cost.
+- Cash expected in drawer = opening cash (this counter's last day-close "keep") + cash in bills (incl. negative refunds) + udhaar received in cash − expenses − supplier payments from galla.
 
-## Sync protocol
-`POST /api/sync`  body `{ shop, key, since, changes: [{ c: collection, r: record }] }`
-1. Server checks shop id (`[a-z0-9_-]{1,40}`) and password (constant-time; 10 failures / 10 min per IP → 429).
-2. For each change: accept if `r.updatedAt >= stored.updatedAt` (newest wins); give it `rev = ++shop.rev`.
-3. Save file atomically (tmp + rename); first save each day also copies to `backups/`.
-4. Reply `{ ok, rev, changes }` = every record with `rev > since` except the ones just accepted from this client.
-
-Client: sends all records with `_d=1`; after success clears `_d` if the record did not change meanwhile; applies pulled
-records unless the local copy is dirty **and** newer; stores `rev` as `syncRev`. Runs 4 s after any change, every 60 s,
-on `online`, and on the ☁️ button. Because totals are derived and deletes are soft, this simple rule is safe.
-
-Seed items use fixed ids (`p_kaju`…) and `updatedAt: 1` so fresh PCs never create duplicates and never overwrite edits.
-
-`GET /api/ping` → `{ ok: true }`. Other GET paths serve `app/` (for LAN/mobile use and PWA install; `sw.js` caches files).
+## Barcodes
+- Item codes made by the POS: `29` + 10 digits + EAN check digit.
+- Weight labels made by the POS: `28` + PLU (5) + grams (5) + check → `parseWeightLabel` gives item and kg.
+- Weighing-scale stickers: configurable prefix (default `20`), PLU length (4–6), value = grams or price in paise.
+- Scanner capture (`ui.js`): keys < 35 ms apart, ≥ 6 characters, ending with Enter/Tab = a scan. Digits are read from the physical key
+  (`e.code`), so Indian keyboard layouts work. Inside a form box the code is typed into that box; otherwise `onScan()` adds the item
+  (or opens it on the Stock screen, or shows it in the Settings scan test).
 
 ## Printing
-`printBill()` renders `billHtml()` into `#print`; print CSS hides everything else and sets the receipt width
-(48 mm for 58 mm paper, 72 mm for 80 mm, 180 mm for A4). Uses the browser print dialog (silent with `--kiosk-printing`).
+`printHtml()` writes into `#print` with an `@page` rule (bill 58/80 mm or A4, label size, A4 lists) and calls `window.print()`,
+or `posDesktop.print({silent})` in the desktop app. Phone app: shares text instead.
 
-## Weighing scale
-`readScale()` uses Web Serial: opens the port at `CFG.baud`, reads ~1.5 s, takes the last full line, first number →
-kg (or grams if the line ends with `g`).
+## Sync protocol
+`POST /api/sync` `{shop, key, since, changes:[{c, r}]}` → `{ok, rev, changes}`.
+Server keeps a record if its `updatedAt` ≥ the stored one (newest wins), numbers changes with `rev`, returns everything newer than `since`
+except what was just accepted. Client sends records with `_d=1`, clears `_d` if unchanged meanwhile, accepts pulled records unless its own
+copy is newer and not yet uploaded. Runs 4 s after a change, every 60 s, on `online`, and on the cloud button.
+A server address ending in `.php` is called directly (`…/sync.php`, `…/email.php`).
+
+## Email
+- `POST /api/email` `{shop, key, msg:{to, subject, text, html, attachments}}` — Node (`server/smtp.js`, 30/hour/shop) or PHP (`email.php`, SMTP or `mail()`).
+- Desktop app: `posDesktop.sendMail({smtp, msg})` → IPC → `lib/smtp.js` (copied from `server/smtp.js` at build).
+- `queueMail()` puts mails in the outbox; `processOutbox()` sends when a route exists and the device is online; `checkAutoMail()` sends the day
+  report once a day after the chosen time (or at the next start if the PC was off).
+
+## Desktop & mobile
+- `desktop/main.js`: window, external links (http, mailto, tel, whatsapp) to the system, print IPC, mail IPC, serial port auto-pick.
+  Context isolation + sandbox; the page gets only `posDesktop.print` and `posDesktop.sendMail`.
+- `mobile/`: Capacitor 9; `copy-app.js` copies `../app` into `www/` (without the service worker); `patch-native.js` allows http sync on Wi-Fi;
+  Filesystem + Share plugins via `window.Capacitor.Plugins`.
 
 ## Adding a feature (checklist)
-1. Data: new fields are fine (old records just lack them). New collection → add to `COLS` in app.js, server.js **and** server-php/api/sync.php,
-   bump the IndexedDB version in `DB.open` with an `onupgradeneeded` store creation.
-2. UI text → `app/i18n.js` in en/gu/hi.
-3. Buttons → `data-act` + entry in `ACT`.
-4. Owner-only → wrap in `needPin()`.
-5. Tests → extend `tests/e2e.test.js`; update CHANGELOG, FEATURES, APP_VERSION, `sw.js` cache name and the
-   `version` in `desktop/package.json` + `mobile/package.json`.
+1. New fields on records are fine. New collection → add to `COLS` in `core.js`, `server/server.js` and `server-php/api/sync.php`,
+   bump the IndexedDB version in `DB.open`.
+2. Every word → `i18n.js` in en, gu, hi (`node tests/i18n.check.js`).
+3. Buttons → `data-act` + `ACT` entry. Owner-only → `needPin()`. User text in HTML → `esc()`.
+4. Changing records → `DB.put`/`DB.del` (never edit `DB.mem` directly, or bump `DB.ver`).
+5. Tests in `tests/`; update CHANGELOG, FEATURES, `APP_VERSION`, `sw.js` file list & cache name, desktop/mobile `package.json` version.

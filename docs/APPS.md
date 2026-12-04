@@ -25,8 +25,8 @@ Double-click `SukhamevaPOS-…-win-x64.exe` → Next → Install. A **Sukhameva 
 Windows may say "Windows protected your PC" (the app is not code-signed): click **More info → Run anyway**.
 No installer allowed? Use the `…-portable.exe` (runs without installing).
 
-Desktop-app extras: **⚡ Print directly** (Settings → Printer) prints bills on the default printer with no print window.
-F11 = full screen. Weighing scale works (first serial/USB port is used).
+Desktop-app extras: **Print directly** (Settings → Printer & bill) prints on the default printer with no print window;
+**email reports** are sent by the app itself (Settings → Email reports → SMTP); F11 = full screen; weighing scale (first serial/USB port).
 
 ### Mac
 Open the `.dmg`, drag **Sukhameva POS** to Applications. First time: right-click the app → **Open** → **Open**

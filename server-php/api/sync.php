@@ -52,7 +52,7 @@ if (!hash_equals(hash('sha256', $password), hash('sha256', (string) ($body['key'
     out(401, ['ok' => false, 'error' => 'Wrong password']);
 }
 
-$COLS = ['products', 'customers', 'sales', 'payments', 'stock', 'expenses', 'supay'];
+$COLS = ['products', 'customers', 'sales', 'payments', 'stock', 'expenses', 'supay', 'closings'];
 $since = (int) ($body['since'] ?? 0);
 $changes = is_array($body['changes'] ?? null) ? $body['changes'] : [];
 $pushed = [];

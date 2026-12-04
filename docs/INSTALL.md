@@ -1,17 +1,21 @@
 # Install & Setup Guide
 
 ## 1. Shop PC (Windows 10 / 11)
+**Best:** install the Windows app (`SukhamevaPOS-…-win-x64.exe`, see [APPS.md](APPS.md)) — it has direct printing and email built in.
+
+**Without installing:**
 1. Get the folder: GitHub → **Code → Download ZIP**, unzip to `C:\SukhamevaPOS` (any folder is fine).
 2. Double-click `MAKE-DESKTOP-ICON.bat` → **Sukhameva POS** icon appears on the Desktop.
 3. Double-click the icon. The POS opens in its own window (Microsoft Edge app mode; Chrome if Edge is missing).
-4. Go to **⚙️ Settings**: shop name, address, phone, UPI ID, GSTIN (if any), paper size → **Save settings**.
-5. Go to **📦 Stock**: change sample prices, add your items, set opening stock. Delete or hide items you don't sell.
-6. Set an **Owner PIN** in Settings if staff will use the PC.
+
+**First start:** a setup wizard asks language → shop name, phone, UPI ID → printer size → sample items. Then:
+- **Stock**: change the sample prices (or **Rate list → Change rates** to do all at once), add your items, set opening stock.
+- **Settings → Owner lock**: set a PIN if staff will use the PC.
 
 **Important**
 - Data is stored inside the browser of this Windows user. Always open the POS with the icon / `START-POS.bat`.
 - Moving the folder is OK (data stays). Clearing the browser's "site data / cookies" **deletes POS data** — never do that.
-- Take **💾 Backup** weekly; keep the file on a pen drive or Google Drive. Restore: Settings → 📂 Restore backup.
+- Take a **Backup** weekly (Settings → Backup → Backup now); keep the file on a pen drive or Google Drive. Restore: Settings → Backup → Restore backup.
 
 ## 2. Thermal printer (58 mm / 80 mm)
 1. Install the printer's Windows driver (from the CD / maker's website). Print a Windows test page.
@@ -22,15 +26,50 @@
    after `--app="%POSURL%"` (both lines: msedge and chrome). Close all Edge windows, start again.
    Bills now print directly on the default printer.
 
-## 3. Barcode scanner
-Any USB scanner that "types" (keyboard mode). Put the code in the item's **Barcode** field. On the Sell screen scan → item added.
+## 3. Barcode scanner (USB)
+1. Plug any USB barcode scanner into the PC (they work like a keyboard — nothing to install).
+2. **Settings → Barcode & scale**: scan anything — the code appears in the test box.
+3. Packets with a barcode (branded packets): scan on the Sell screen → added. First time an unknown code is scanned, the POS offers
+   to make a new item with it. Or open an item → Edit → click the **Barcode** box → scan.
+4. Works on every screen, no box needs to be selected, and also when Windows is set to a Gujarati or Hindi keyboard.
+5. The scanner must send **Enter** (or Tab) after the code — this is the factory default of almost all scanners.
+
+## 3b. Label printer (your own packets)
+1. Install the label printer driver (TSC, Zebra, TVS, Xprinter…) and create a paper size matching your labels (e.g. 50 × 25 mm).
+2. **Settings → Printer & bill → Label size** = the same size.
+3. **Stock → item → Print labels**: for loose items type the weight in each packet (e.g. 250 g) — the barcode carries the weight,
+   so scanning it at the counter adds exactly that weight and price. For packet items the label has the item code and MRP.
+4. In the print window choose the label printer, paper size = label size, margins none. (Desktop app: "Print directly" uses the default printer.)
+
+## 3c. Weighing scale with barcode stickers
+Many counter scales (Essae, Avery, Mettler…) print EAN-13 stickers: prefix + item number (PLU) + weight or price.
+1. In the scale, give each loose item a PLU number. In the POS, put the same number in the item's **PLU** box
+   (sample items already have PLU 101, 102, …).
+2. **Settings → Barcode & scale → Weighing-scale labels**: turn on, set the prefix (often `20`–`29`), PLU digits (usually 5) and
+   whether the sticker carries weight (grams) or price (paise), as in the scale manual.
+3. Scan a sticker on the Sell screen → the item is added with the sticker's weight / price.
 
 ## 4. Weighing scale (optional)
 Works with scales that send weight on a USB/serial (COM) port — common in "computer interface" counter scales.
 1. Install the scale's USB-serial driver if needed.
-2. Settings → tick **Use weighing scale**, choose the baud rate from the scale manual (usually 9600) → Save.
+2. Settings → Barcode & scale → tick **Use weighing scale**, choose the baud rate from the scale manual (usually 9600) → Save.
 3. In the weight popup press **⚖️ Read scale**; the first time, choose the COM port in the browser popup.
 If it shows a wrong number, try another baud rate. Manual gram entry always works.
+
+## 4b. Email reports
+The owner can get the day report (sale, profit, cash, udhaar, low stock + Excel files) by email, now or automatically every day.
+**Settings → Email reports**: write the email address, tick "Send the day report every day", choose the time.
+Then one of these sends the email:
+- **Desktop app**: fill **SMTP** in the same screen. Gmail: server `smtp.gmail.com`, port 465, SSL, your Gmail address, and an
+  **App Password** (Google Account → Security → 2-Step Verification → App passwords). Press **Send test email**.
+- **Browser / phone app with a sync server**: set up the server's email once —
+  Node: add to `server/config.json`
+  `"smtp": { "host": "smtp.gmail.com", "port": 465, "secure": "ssl", "user": "you@gmail.com", "pass": "app-password" }` (or env `SMTP_HOST`…);
+  PHP: fill `'smtp' => [...]` in `server-php/config.php` (or leave host empty to use the hosting's own mail).
+- Nothing set up: "Email report" opens the PC's email app with the summary and downloads the Excel files.
+
+No internet? Emails wait in the outbox and go out automatically when the internet is back. If the PC was off at the chosen time,
+the report goes the next time the POS opens.
 
 ## 5. Sync server (optional)
 Use it when: 2+ billing PCs, owner wants to see data on mobile, or you want an automatic off-PC copy.
@@ -82,4 +121,8 @@ See **[APPS.md](APPS.md)** — where to download, how to install, how to build.
 | Bill numbers repeated on 2 PCs | Set different Counter codes. |
 | PHP sync: "Set a password in config.php first" | Edit `server-php/config.php` and change the password. |
 | PHP sync: "Data folder is not writable" | In File Manager give `server-php` folder permission 755 (or 775) so PHP can create `data/`. |
+| Scanner types into the wrong place / nothing happens | Settings → Barcode & scale → scan into the test box. If nothing shows: the scanner is not sending Enter — set "Enter suffix" with the setup barcode in its manual. |
+| Scale sticker not recognised | Check prefix / PLU digits / weight-or-price in Settings, and that the item's PLU matches the scale's item number. |
+| Labels print on several pages / cut | Printer paper size must equal the label size; margins none; scale 100 %. |
+| Email not sent | Settings → Email reports → Send test email and read the message. Gmail needs an App Password, not the normal password. |
 | Forgot owner PIN | Open the browser console (F12) on the POS and run `CFG.pin='';saveCfg()` then reload. |

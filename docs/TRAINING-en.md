@@ -1,63 +1,89 @@
 # Sukhameva POS — How to use (English)
 
-Top-right corner: **EN** English, **ગુ** Gujarati, **हि** Hindi. One tap changes every screen.
+Top-right: **EN** English, **ગુ** Gujarati, **हि** Hindi. One tap changes every screen.
+
+## Colours and pictures
+| You see | It means |
+|---|---|
+| 🟩 green button | Cash / the main action (save, complete) |
+| 🟦 blue | UPI |
+| ⬛ dark | Card |
+| 🟧 orange | Udhaar (credit) / warning |
+| 🟥 red | delete, cancel, out of stock |
+| dark bar on the left | menu: Sell · Bills · Stock · Khata · Expense · Report · Settings |
 
 ## Daily work
 
 ### 1. Open the shop
-Double-click the **Sukhameva POS** icon on the Desktop. The **🧾 Sell** screen opens first.
+Double-click **Sukhameva POS** on the Desktop. The **Sell** screen opens.
 
-### 2. Make a bill (by weight)
+### 2. Sell loose items by weight
 1. Tap the item picture (e.g. **Cashew (Kaju)**).
-2. In **⚖️ Weight** type grams — or tap a blue button: **250 g**, **500 g**, **1 kg**.
+2. Type grams in **Weight** or tap **250 g**, **500 g**, **1 kg**…
 3. The green line shows the amount: `250 g = ₹225`.
-4. Tap **✅ Add**. The item goes into the bill on the right.
+4. Tap **Add**.
 
-**Customer says "give ₹200 of almonds"?** → tap Almond → tap **₹ Rupees** → type 200 → it shows how many grams to give.
+**"Give ₹200 of almonds"** → Almond → **Rupees** → 200 → it shows how many grams to give.
+If stock is low you see an orange "only … in stock" — you can still sell.
 
-**Packets / gift boxes** → tap → how many pieces (1, 2, 3…) → ✅ Add.
+### 3. Scan packets
+Scan a packet's barcode with the scanner — **no need to tap anything**, it goes into the bill. Scan again = one more.
+Scan a label from a hand-packed bag = right weight and price. Unknown barcode → the POS asks to make a new item.
 
-Mistake? In the bill tap ✏️ to change, ✖ to remove. 🗑️ clears the whole bill.
-
-### 3. Take payment
-| Button | When |
+### 4. Take payment (4 big buttons)
+| Button | What to do |
 |---|---|
-| 💵 **Cash** | Type the money the customer gave (e.g. 500) → **Give back ₹…** shows → **✅ Save bill** |
-| 📱 **UPI** | QR code shows, customer scans → when money comes, **✅ Payment received** |
-| 💳 **Card** | Take payment on the card machine → **✅ Payment received** |
-| 📒 **Udhaar** | Choose customer (or add new) → type how much paid now (0 if nothing) → **✅ Save bill** |
+| 🟩 **Cash** | Tap the **pictures of the notes** the customer gives (₹500, ₹200…). **Give back ₹…** shows big and is spoken. Exact money: tap nothing. → **Complete sale** |
+| 🟦 **UPI** | QR shows, customer scans → check the money arrived → **Complete sale** |
+| ⬛ **Card** | Take payment on the machine → **Complete sale** |
+| 🟧 **Udhaar** | Choose customer (or new: name + phone) → amount paid now (empty if nothing) → **Complete sale** |
+| **Split** (in the payment window) | Part cash + part UPI/card: type each amount |
 
-After saving: **🖨️ Print**, **📲 WhatsApp**, or **➕ New bill**. Discount: **🏷️ Discount** → rupees or percent.
+Then **Print**, **WhatsApp** or **New bill**. **Discount**: tap Discount in the bill → rupees or percent.
 
-### 4. Udhaar money comes back
-**👥 Khata** → **💰 Money received** next to the customer → amount (cash or UPI) → ✔.
-**📖 Khata** shows the full ledger. **📲 Remind** sends a WhatsApp message.
+### 5. Hold a bill
+Customer went to pick more? **Hold** → serve the next customer → bring the held bill back with the ⏸ button at the top.
+If the power goes or the PC is closed, the open bill comes back by itself.
 
-### 5. Maal aaya (purchase)
-**📦 Stock** → **➕ Maal aaya** → kg → buy rate, supplier name, paid now, expiry date (if any) → ✔.
-Money to give suppliers: **🏪 Suppliers**.
+### 6. Return items / cancel a bill
+**Bills** → tap the bill → **Return items** (type how much came back, or **All**) → cash back or reduce udhaar → **Save return**.
+Whole bill wrong? **Cancel bill** (owner PIN). Stock comes back in both cases.
 
-### 6. Wastage (dried / damaged / insects)
-**📦 Stock** → **➖ Wastage** → choose reason → kg → ✔.
+### 7. Udhaar money comes back
+**Khata** → **Money received** next to the customer → amount → cash / UPI → ✔.
+**Remind** = WhatsApp message. **Remind all** = everyone, one by one.
 
-### 7. Expenses
-**💸 Expense** → tap a box (rent, salary, light bill, tea…) → amount → ✔.
+### 8. Stock in (maal aaya)
+**Stock** → tap the item → **Stock in** → kg → buy rate, supplier, paid now, **paid from**: **Galla cash** or **Bank / UPI** → expiry date if any.
 
-### 8. Day end
-**📊 Report** → **Today**: total sale, profit, **cash in drawer** (cash that should be in the galla), udhaar given / received.
+### 9. Wastage
+**Stock** → item → **Wastage** → reason (dried / damaged / insects) → kg.
+
+### 10. Make packets and labels
+**Stock** → a packet item like "Kaju 250g Pack" → **Make packets** → how many → loose kaju goes down, packets go up, labels print.
+Packed loose stock by hand? Item → **Print labels** → weight in each packet → print. Scanning the label at the counter = exact weight & price.
+
+### 11. Expenses
+**Expense** → tap a box (rent, salary, light, tea…) → amount → ✔.
+
+### 12. Day end — close the galla
+**Report** → **Today**: total sale, profit, cash in drawer.
+**Close day** → type how many of each note / coin → the POS says **Cash matches / short / extra** → cash kept for tomorrow → **Close day**.
 
 ## Weekly
-**⚙️ Settings** → **💾 Backup now** → keep the file on a pen drive or Google Drive.
+**Settings → Backup → Backup now** → keep the file on a pen drive or Google Drive.
 
 ## For the owner
-- **New item:** Stock → **➕ New item** → name (English required, Gujarati/Hindi recommended), kg or piece, prices, stock, picture → Save.
-- **Gift box / packet:** New item → **🎁 Pack / Gift box** → **➕ Add item** (e.g. Kaju 200 g + Badam 200 g) → buy price = box cost only → Save.
-- **Wholesale customer:** customer type = Wholesale, and set the wholesale price on items.
-- **Owner PIN:** Settings → Owner PIN. Staff then cannot open Report/Settings or cancel bills. Tap 🔓 at the top to lock again.
-- **Cancel a bill:** 📜 Bills → 👁️ View → ❌ Cancel bill (PIN). Stock comes back.
+- **Today's rates:** Stock → **Rate list** → **Change rates** → all prices on one screen → Save. Share the rate list on WhatsApp.
+- **Order list:** Stock → **Order list** → low items → WhatsApp to the supplier.
+- **New item:** Stock → **New item** → name (English required), kg / piece, price, MRP, buy price, stock, photo / picture → Save.
+- **Gift box:** New item → **Pack / Gift box** → add the items inside → choose "Made when sold".
+- **Wholesale customer:** customer type = Wholesale, and set wholesale prices on items.
+- **Email report:** Settings → Email reports → address → "Send the day report every day".
+- **Owner PIN:** Settings → Owner lock. Tap 🔓 at the top to lock again.
 
 ## Remember
-- Always open the POS from the Desktop icon.
-- Never clear the browser's history / cookies / site data.
-- ☁️ green dot = data copied online (if sync is on).
-- **Mobile app:** Print opens Share — choose the **RawBT** app for a Bluetooth printer. Save backups to Google Drive from Share.
+- Always open the POS from the Desktop icon. Never clear the browser's history / cookies.
+- ☁️ green = data copied online (if sync is on).
+- **Phone app:** Print opens Share — choose **RawBT** for a Bluetooth printer.
+- Keys: **F2** = Sell screen, **F4** = Cash, **Esc** = close.

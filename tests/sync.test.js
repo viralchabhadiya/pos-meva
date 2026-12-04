@@ -1,80 +1,90 @@
+/* Sync between two devices through the sync server (Node by default, PHP with BACKEND=php),
+ * plus emailing a report through the server. Run: node tests/sync.test.js  |  BACKEND=php node tests/sync.test.js */
 const { chromium } = require('playwright');
 const fs = require('fs');
+const path = require('path');
 const { spawn } = require('child_process');
+const { OUT, APP_URL, checker, openApp, load } = require('./helpers');
+const { startFakeSmtp, decodeMail } = require('./fake-smtp');
+const { check, finish } = checker();
+const PHP = process.env.BACKEND === 'php';
+const DATA = OUT + 'srvdata-' + (PHP ? 'php' : 'node');
+fs.rmSync(DATA, { recursive: true, force: true });
 
-const path = require('path'); const OUT = path.join(__dirname, 'out') + '/'; fs.mkdirSync(OUT, { recursive: true });
-const DATA = OUT + 'srvdata'; fs.rmSync(DATA, { recursive: true, force: true });
 (async () => {
-  const PHP = process.env.BACKEND === 'php';
   console.log('BACKEND', PHP ? 'php' : 'node');
+  const fake = await startFakeSmtp(2527, 'plain', 'srv@example.com', 'pw');
+  const env = { ...process.env, SYNC_PASSWORD: 'secret1', DATA_DIR: DATA, SMTP_HOST: '127.0.0.1', SMTP_PORT: '2527', SMTP_SECURE: 'none', SMTP_USER: 'srv@example.com', SMTP_PASS: 'pw' };
   const srv = PHP
-    ? spawn('php', ['-S', 'localhost:8099', 'router.php'], { cwd: path.join(__dirname, '..', 'server-php'), env: { ...process.env, SYNC_PASSWORD: 'secret1', DATA_DIR: DATA } })
-    : spawn('node', [path.join(__dirname, '..', 'server', 'server.js')], { env: { ...process.env, PORT: '8099', SYNC_PASSWORD: 'secret1', DATA_DIR: DATA } });
+    ? spawn('php', ['-S', 'localhost:8099', 'router.php'], { cwd: path.join(__dirname, '..', 'server-php'), env })
+    : spawn('node', [path.join(__dirname, '..', 'server', 'server.js')], { env: { ...env, PORT: '8099' } });
   let log = ''; srv.stdout.on('data', d => log += d); srv.stderr.on('data', d => log += d);
-  await new Promise(r => setTimeout(r, 800));
+  await new Promise(r => setTimeout(r, 900));
   const browser = await chromium.launch();
   const errors = [];
-  const fails = []; const check = (n, c) => { if (!c) { fails.push(n); console.log('  ✖ FAIL:', n); } };
-  async function mk(url) {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
-    const p = await ctx.newPage();
-    p.on('pageerror', e => errors.push(url + ' ' + e.message));
-    await p.addInitScript(() => { window.print = () => {}; });
-    await p.goto(url); await p.waitForSelector('.tile');
-    return p;
-  }
-  const A = await mk('file://' + path.join(__dirname, '..', 'app', 'index.html'));
-  const B = PHP ? await mk('file://' + path.join(__dirname, '..', 'app', 'index.html')) : await mk('http://localhost:8099/');
-  async function setup(p, url) {
-    await p.click('[data-act="go"][data-s="settings"]');
-    await p.fill('#yUrl', url); await p.fill('#yShop', 'TestShop'); await p.fill('#yKey', 'secret1');
+  async function device(url) { const { page } = await openApp(browser); await load(page, url); return page; }
+  const A = await device(APP_URL);
+  const B = await device(PHP ? APP_URL : 'http://localhost:8099/');
+  async function setup(p, url, key) {
+    await p.click('#nav [data-s="settings"]'); await p.click('[data-act="setSec"][data-k="sync"]');
+    await p.fill('#yUrl', url); await p.fill('#yShop', 'TestShop'); await p.fill('#yKey', key || 'secret1');
     await p.click('[data-act="saveSync"]');
-    await p.waitForFunction(() => DB.getKV('lastSync', 0) > 0 || document.querySelector('.toast.err'), null, { timeout: 8000 });
+    await p.waitForFunction(() => DB.getKV('lastSync', 0) > 0 || /fail/i.test(document.querySelector('#toast').textContent), null, { timeout: 8000 }).catch(() => {});
     return p.evaluate(() => ({ last: DB.getKV('lastSync', 0), pend: dirtyCount(), toast: document.querySelector('#toast').textContent }));
   }
   async function sale(p, pid, grams) {
-    await p.click('[data-act="go"][data-s="sell"]');
-    await p.click(`.tile[data-id="${pid}"]`); await p.click(`[data-act="npset"][data-v="${grams}"]`); await p.click('[data-act="npok"]');
-    await p.click('[data-act="pay"][data-m="card"]'); await p.click('[data-act="finish"]'); await p.click('#modalBox [data-act="close"]');
+    await p.click('#nav [data-s="sell"]');
+    await p.click(`.tile[data-id="${pid}"]`); await p.click(`[data-act="npset"][data-v="${grams}"]`); await p.click('.dlg-f [data-act="npok"]');
+    await p.click('[data-act="pay"][data-m="card"]'); await p.click('#payDone'); await p.click('#modalBox [data-act="close"]');
   }
-  // wrong password first
-  await A.click('[data-act="go"][data-s="settings"]');
-  await A.fill('#yUrl', 'http://localhost:8099'); await A.fill('#yShop', 'testshop'); await A.fill('#yKey', 'bad');
-  await A.click('[data-act="saveSync"]'); await A.waitForTimeout(800);
-  const wt = await A.textContent('#toast'); console.log('wrong pw toast:', wt); check('wrong password refused', /Wrong password/.test(wt));
+  const wrong = await setup(A, 'http://localhost:8099', 'bad');
+  check('wrong password refused', /Wrong password/.test(wrong.toast), wrong.toast);
   await sale(A, 'p_kaju', 500);
-  const sa = await setup(A, 'http://localhost:8099'); console.log('A setup', sa); check('A synced', sa.last > 0 && sa.pend === 0);
-  const sb = await setup(B, PHP ? 'http://localhost:8099/api/sync.php' : 'http://localhost:8099/'); console.log('B setup', sb); check('B synced', sb.last > 0 && sb.pend === 0);
-  const bs = await B.evaluate(() => DB.all('sales').length), bp = await B.evaluate(() => DB.all('products').length);
-  console.log('B sales', bs, 'B products', bp); check('B got sale', bs === 1); check('no duplicate products', bp === 26);
-  // B: sale + new customer + price change
+  const sa = await setup(A, 'http://localhost:8099'); check('device A synced', sa.last > 0 && sa.pend === 0, sa);
+  const sb = await setup(B, PHP ? 'http://localhost:8099/api/sync.php' : 'http://localhost:8099/'); check('device B synced', sb.last > 0 && sb.pend === 0, sb);
+  check('B got A\'s bill, no duplicate items', await B.evaluate(() => DB.all('sales').length) === 1 && await B.evaluate(() => DB.all('products').length) === 26);
   await sale(B, 'p_badam', 1000);
   await B.evaluate(() => { const p = DB.get('products', 'p_pista'); p.price = 1450; DB.put('products', p); });
   await B.evaluate(() => syncNow(true)); await B.waitForTimeout(500);
   await A.evaluate(() => syncNow(true)); await A.waitForTimeout(700);
-  const as = await A.evaluate(() => DB.all('sales').map(s => s.no + ':' + s.total).sort()), pp = await A.evaluate(() => DB.get('products', 'p_pista').price);
-  console.log('A sales', as, 'A pista price', pp); check('A got B sale', JSON.stringify(as) === '["1:450","2:800"]'); check('price change synced', pp === 1450);
-  const nb = await A.evaluate(() => nextBillNo()); console.log('A bill nos next', nb); check('bill no continues', nb === '3');
-  const st = await A.evaluate(() => { const m = stockMap(); return [m.p_kaju, m.p_badam]; }); console.log('A stock kaju/badam', st); check('stock after sync', st[0] === 9.5 && st[1] === 9);
-  // cancel on A -> B
+  const as = await A.evaluate(() => DB.all('sales').map(s => s.no + ':' + s.total).sort());
+  check('A got B\'s bill', JSON.stringify(as) === '["1:450","2:800"]', as);
+  check('price change synced', await A.evaluate(() => DB.get('products', 'p_pista').price) === 1450);
+  check('bill numbers continue', await A.evaluate(() => nextBillNo()) === '3');
+  const st = await A.evaluate(() => { const m = stockMap(); return [m.p_kaju, m.p_badam]; });
+  check('stock correct after sync', st[0] === 9.5 && st[1] === 9, st);
   await A.evaluate(() => { const s = DB.all('sales')[0]; DB.del('sales', s.id); return syncNow(true); }); await A.waitForTimeout(500);
   await B.evaluate(() => syncNow(true)); await B.waitForTimeout(500);
-  const ba = await B.evaluate(() => DB.all('sales').length); console.log('B active sales after cancel', ba); check('cancel synced', ba === 1);
-  const d1 = await A.getAttribute('#syncBtn .dot', 'class'), d2 = await B.getAttribute('#syncBtn .dot', 'class');
-  console.log('sync dots', d1, d2); check('green dots', d1 === 'dot ok' && d2 === 'dot ok');
-  const files = fs.readdirSync(DATA); console.log('server files', files, fs.readdirSync(DATA + '/backups'));
+  check('cancelled bill synced', await B.evaluate(() => DB.all('sales').length) === 1);
+  await A.evaluate(() => { DB.put('closings', { id: 'cl_test', day: ymd(Date.now()), dev: '', counted: 100, expected: 100, diff: 0, keep: 50 }); return syncNow(true); }); await A.waitForTimeout(400);
+  await B.evaluate(() => syncNow(true)); await B.waitForTimeout(400);
+  check('day close synced', await B.evaluate(() => DB.all('closings').length) === 1);
+  check('status shows synced', /ok/.test(await A.getAttribute('#syncPill .dot', 'class')));
+  // email through the server (browser has no SMTP of its own)
+  await B.evaluate(() => { CFG.mail.to = 'owner@example.com'; saveCfg(); });
+  await B.click('#nav [data-s="report"]'); await B.click('[data-act="mailReport"]'); await B.waitForTimeout(1200);
+  check('report email sent through the server', fake.got.length === 1 && fake.got[0].to[0] === 'owner@example.com', fake.got.length);
+  const d = fake.got[0] && decodeMail(fake.got[0].data);
+  check('email has report text and Excel files', d && /Total sale/.test(d.text) && d.files.length === 2, d);
+  check('outbox empty', await B.evaluate(() => outbox().length) === 0);
+  const files = fs.readdirSync(DATA);
+  check('server keeps a daily backup', fs.readdirSync(DATA + '/backups').length === 1, files);
   if (!PHP) {
-    const d = JSON.parse(fs.readFileSync(DATA + '/testshop.json')); console.log('server rev', d.rev, Object.keys(d.cols).map(c => c + ':' + Object.keys(d.cols[c]).length).join(' '));
-    const r = await fetch('http://localhost:8099/../server/server.js'); console.log('traversal status', r.status); check('traversal blocked', r.status === 404);
-    const r2 = await fetch('http://localhost:8099/%2e%2e/server/config.json'); console.log('traversal2 status', r2.status); check('traversal2 blocked', r2.status === 404);
+    const r = await fetch('http://localhost:8099/../server/server.js'); check('cannot read server files (../)', r.status === 404);
+    const r2 = await fetch('http://localhost:8099/%2e%2e/server/config.json'); check('cannot read config (%2e%2e)', r2.status === 404);
   } else {
-    const r = await fetch('http://localhost:8099/config.php'); console.log('config.php status', r.status); check('config.php hidden', r.status === 403);
-    const p = await (await fetch('http://localhost:8099/api/ping')).json(); check('php ping', p.ok === true);
+    const r = await fetch('http://localhost:8099/config.php'); check('config.php hidden', r.status === 403);
+    const p = await (await fetch('http://localhost:8099/api/ping')).json(); check('ping ok', p.ok === true);
   }
-  check('server backup made', fs.readdirSync(DATA + '/backups').length === 1);
-  console.log('ERRORS', errors);
-  await browser.close(); srv.kill();
-  check('no page errors', errors.length === 0);
-  console.log(fails.length ? `\nRESULT: FAIL (${fails.length}) ` + fails.join(', ') : '\nRESULT: PASS');
-  process.exit(fails.length ? 1 : 0);
-})().catch(e => { console.error('FAIL', e); process.exit(1); });
+  if (!PHP) { // phone/tablet opening the POS from the server: works offline after the first visit
+    const cached = await B.evaluate(async () => { await navigator.serviceWorker.ready; await new Promise(r => setTimeout(r, 800)); const k = await caches.keys(); const c = await caches.open(k[0]); return (await c.keys()).length; });
+    check('offline cache has the whole POS (' + cached + ' files)', cached >= 35, cached);
+    await B.context().setOffline(true);
+    await B.reload(); await B.waitForSelector('.tile', { timeout: 8000 }).catch(() => {});
+    check('POS opens with no internet', await B.locator('.tile').count() === 26);
+    await B.context().setOffline(false);
+  }
+  errors.push(...A.errors, ...B.errors);
+  await browser.close(); srv.kill(); fake.close();
+  process.exit(finish(errors));
+})().catch(e => { console.error('CRASH', e); process.exit(1); });

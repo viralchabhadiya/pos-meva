@@ -13,7 +13,8 @@ const crypto = require('crypto');
 const ROOT = __dirname;
 const APP_DIR = path.join(ROOT, '..', 'app');
 const CONF_FILE = path.join(ROOT, 'config.json');
-const COLS = new Set(['products', 'customers', 'sales', 'payments', 'stock', 'expenses', 'supay']);
+const COLS = new Set(['products', 'customers', 'sales', 'payments', 'stock', 'expenses', 'supay', 'closings']);
+const { sendMail } = require('./smtp');
 const MAX_BODY = 60 * 1024 * 1024;
 
 let conf = {};
@@ -27,6 +28,11 @@ const PORT = +process.env.PORT || +conf.port || 8080;
 const PASSWORD = String(process.env.SYNC_PASSWORD || conf.password);
 const DATA_DIR = process.env.DATA_DIR || conf.dataDir || path.join(ROOT, 'data');
 const BACKUP_DIR = path.join(DATA_DIR, 'backups');
+/* SMTP for emailing reports: config.json "smtp": {host, port, secure, user, pass, from} or env SMTP_HOST, SMTP_PORT, SMTP_SECURE, SMTP_USER, SMTP_PASS, SMTP_FROM */
+const SMTP = Object.assign({}, conf.smtp || {}, Object.fromEntries(Object.entries({
+  host: process.env.SMTP_HOST, port: process.env.SMTP_PORT, secure: process.env.SMTP_SECURE, user: process.env.SMTP_USER,
+  pass: process.env.SMTP_PASS, from: process.env.SMTP_FROM, insecure: process.env.SMTP_INSECURE === '1' ? true : undefined
+}).filter(([, v]) => v !== undefined)));
 fs.mkdirSync(BACKUP_DIR, { recursive: true });
 
 /* ---------- storage: one JSON file per shop, kept in memory ---------- */
@@ -85,14 +91,39 @@ function readBody(req) {
   });
 }
 
-async function handleSync(req, res) {
+/* read JSON body and check shop id + password; returns {body, shop} or null (reply already sent) */
+async function authed(req, res) {
   const ip = req.socket.remoteAddress || '';
-  if (tooManyFails(ip)) return send(res, 429, { ok: false, error: 'Too many wrong passwords. Wait 10 minutes.' });
+  if (tooManyFails(ip)) { send(res, 429, { ok: false, error: 'Too many wrong passwords. Wait 10 minutes.' }); return null; }
   let body;
-  try { body = JSON.parse(await readBody(req)); } catch (e) { return send(res, 400, { ok: false, error: 'Bad request' }); }
+  try { body = JSON.parse(await readBody(req)); } catch (e) { send(res, 400, { ok: false, error: 'Bad request' }); return null; }
   const shop = String(body.shop || '').toLowerCase().trim();
-  if (!/^[a-z0-9_-]{1,40}$/.test(shop)) return send(res, 400, { ok: false, error: 'Shop ID: only a-z, 0-9, - and _' });
-  if (!passOk(body.key)) { addFail(ip); return send(res, 401, { ok: false, error: 'Wrong password' }); }
+  if (!/^[a-z0-9_-]{1,40}$/.test(shop)) { send(res, 400, { ok: false, error: 'Shop ID: only a-z, 0-9, - and _' }); return null; }
+  if (!passOk(body.key)) { addFail(ip); send(res, 401, { ok: false, error: 'Wrong password' }); return null; }
+  return { body, shop };
+}
+
+const mailLog = new Map(); // shop -> send times (max 30 emails an hour, so the server can never be used for spam)
+async function handleEmail(req, res) {
+  const a = await authed(req, res); if (!a) return;
+  const m = a.body.msg || {};
+  const now = Date.now(), sent = (mailLog.get(a.shop) || []).filter(x => now - x < 3600e3);
+  if (sent.length >= 30) return send(res, 429, { ok: false, error: 'Too many emails this hour' });
+  sent.push(now); mailLog.set(a.shop, sent);
+  if (!SMTP.host) return send(res, 503, { ok: false, error: 'Email is not set up on the server (smtp in config.json)' });
+  const to = String(m.to || '').trim();
+  if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)) return send(res, 400, { ok: false, error: 'Bad email address' });
+  const atts = (Array.isArray(m.attachments) ? m.attachments : []).slice(0, 5)
+    .map(x => ({ filename: String(x.filename || 'file.csv').replace(/[^\w.-]/g, '_').slice(0, 80), content: String(x.content || ''), contentType: /^[\w.+-]+\/[\w.+-]+$/.test(x.contentType || '') ? x.contentType : 'text/plain' }));
+  try {
+    await sendMail(SMTP, { to, subject: String(m.subject || 'Report').slice(0, 200), text: String(m.text || ''), html: String(m.html || ''), attachments: atts });
+    send(res, 200, { ok: true });
+  } catch (e) { console.error('email failed:', e.message); send(res, 502, { ok: false, error: 'Email failed: ' + e.message }); }
+}
+
+async function handleSync(req, res) {
+  const a = await authed(req, res); if (!a) return;
+  const { body, shop } = a;
 
   const d = load(shop);
   const since = +body.since || 0;
@@ -123,7 +154,7 @@ async function handleSync(req, res) {
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
-  '.webmanifest': 'application/manifest+json'
+  '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.webp': 'image/webp'
 };
 function serveStatic(req, res) {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -145,6 +176,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
       if (url.pathname === '/api/ping') return send(res, 200, { ok: true, app: 'sukhameva-pos-sync', time: Date.now() });
       if (url.pathname === '/api/sync' && req.method === 'POST') return await handleSync(req, res);
+      if (url.pathname === '/api/email' && req.method === 'POST') return await handleEmail(req, res);
       return send(res, 404, { ok: false, error: 'Not found' });
     }
     if (req.method === 'GET' || req.method === 'HEAD') return serveStatic(req, res);
@@ -171,6 +203,7 @@ server.listen(PORT, () => {
   console.log('     Password       :  ' + (process.env.SYNC_PASSWORD ? '(from SYNC_PASSWORD)' : PASSWORD));
   console.log('');
   console.log('   Data folder: ' + DATA_DIR);
+  console.log('   Email reports: ' + (SMTP.host ? 'via ' + SMTP.host : 'off (add "smtp" to config.json to turn on)'));
   console.log('   Keep this window open. Close it to stop the server.');
   console.log('');
 });

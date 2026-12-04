@@ -1,6 +1,6 @@
 # PRD — Sukhameva POS
 
-**Version:** 1.0 · **Date:** 4 Dec 2026 · **Status:** Built (v1.0.0)
+**Version:** 2.0 · **Date:** 4 Dec 2026 · **Status:** Built (v2.0.0) — audited, see AUDIT.md
 
 ## 1. Problem
 Small dry fruit shops sell most items **loose by weight** (250 g kaju, "₹200 ka badam"), give **udhaar** to known customers,
@@ -40,22 +40,33 @@ on the shop's existing Windows PC, and that answers the owner's daily questions:
 - Owner PIN, backup/restore, optional multi-PC sync server
 - English / Gujarati / Hindi
 
-### Not in v1 (see ROADMAP)
+### Added in v2 (owner feedback: "must look like standard software, and do more")
+- Professional design system (DESIGN.md), bundled Indian-language fonts, first-run setup wizard
+- USB barcode scanner on every screen, weight labels for hand-packed bags, weighing-scale stickers, barcode label printing, make packets
+- Payment screen with note buttons and spoken change, split payment, hold bills, returns, repeat last bill, MRP savings
+- Day close (galla count), email reports (offline outbox, daily), rate list & bulk rate change, order list, supplier paid-from
+- Apps for Windows / Mac / Linux / Android / iOS; Node and PHP servers
+
+### Not yet (see ROADMAP)
 Batch-wise FIFO costing, purchase invoices with tax credit, e-invoice / e-way bill, SMS, loyalty points,
 multi-shop dashboards, user accounts per staff member, direct ESC/POS printing without the browser dialog.
 
 ## 6. Key flows
-1. **Loose sale:** tap Kaju → tap 250 g (or type ₹200) → ✅ → Cash → type 500 → "give back ₹275" → Save → Print.
-2. **Udhaar:** add items → 📒 Udhaar → pick/add customer → type paid now (or 0) → Save.
-3. **Udhaar return:** Khata → 💰 Money received → amount → Save.
-4. **Maal aaya:** Stock → ➕ Maal aaya → kg → rate, supplier, paid, expiry → Save.
-5. **Diwali box:** Stock → New item → add items inside (200 g kaju + 200 g badam) + box cost → sell like a piece.
-6. **Day end:** Report → Today → see total, profit, cash in drawer.
+1. **Loose sale:** tap Kaju → tap 250 g (or "Rupees" 200) → Add → Cash → tap the ₹500 note → "Give back ₹275" (shown + spoken) → Complete sale → Print.
+2. **Packet sale:** scan the packet (nothing else to tap) → Cash / UPI → Complete sale.
+3. **Udhaar:** add items → Udhaar → pick/add customer → paid now (or empty) → Complete sale.
+4. **Udhaar back:** Khata → Money received → amount → ✔.
+5. **Stock in:** Stock → item → Stock in → kg → rate, supplier, paid now, paid from galla / bank, expiry → ✔.
+6. **Packets:** Stock → Kaju 250g Pack → Make packets → 20 → labels print.
+7. **Diwali box:** Stock → New item → items inside (200 g kaju + 200 g badam) + box cost → "Made when sold" → sell like a piece.
+8. **Return:** Bills → bill → Return items → All / quantity → cash back or less udhaar.
+9. **Day end:** Report → Today → Close day → count notes → matches / short / extra → cash kept for tomorrow.
 
 ## 7. Success measures
-- New staff makes a correct weight bill in < 30 seconds after one demo.
+- New staff makes a correct weight bill in < 30 seconds after one demo; a packet bill in < 10 seconds with the scanner.
 - Owner sees day's profit and galla cash in 2 taps.
-- Zero data loss across PC restarts; restore from backup works.
+- Zero data loss across PC restarts and power cuts (open bill comes back); restore from backup works.
+- Day close matches the galla on normal days (difference shown when not).
 
 ## 8. Constraints & assumptions
 - Windows 10/11 PC with Microsoft Edge (pre-installed) or Chrome. Also runs on Linux/Mac/Android browsers.

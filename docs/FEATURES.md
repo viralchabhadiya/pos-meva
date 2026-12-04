@@ -1,79 +1,77 @@
-# Features — Sukhameva POS v1.0
+# Features — Sukhameva POS v2.0
 
-✅ = included in v1.0
+Works on Windows, Mac, Linux, Android, iPhone and in any modern browser. Fully offline. English · ગુજરાતી · हिन्दी.
 
-## 🧾 Sell (billing)
+## Start
+- First-run setup wizard: language → shop name / phone / UPI → printer size → sample dry-fruit items (26 with sample prices).
+- Owner PIN locks Report and Settings, cancel / return / delete.
+
+## 🧾 Sell
 | Feature | Details |
 |---|---|
-| ✅ Item tiles | Picture (emoji or photo), name in current language, price / kg or / piece, red "Low" / "Over" badge |
-| ✅ Category chips | Dry fruits, Dates, Seeds, Berries, Roasted/Masala, Gift box/Packs, Other + your own |
-| ✅ Search | Any language name or barcode; Enter adds when only one match |
-| ✅ Barcode scanner | USB scanner works as keyboard; piece items added directly |
-| ✅ Weight entry | Grams on number pad, quick 50 g / 100 g / 200 g / 250 g / 500 g / 1 kg / 2 kg / 5 kg |
-| ✅ Rupee entry | "₹200 worth" → weight calculated automatically |
-| ✅ Change rate | Special rate for one customer, one bill |
-| ✅ Weighing scale | USB/serial scale read with one button (Chrome/Edge, Web Serial) |
-| ✅ Edit / remove line | ✏️ and ✖ on each line |
-| ✅ Discount | ₹ or %, round-off to rupee |
-| ✅ Customer on bill | Walk-in by default; search or add new in the same popup |
-| ✅ Wholesale rate | Wholesale customer → wholesale price used automatically |
-| ✅ Cash | Notes suggestions, "give back" amount shown big |
-| ✅ UPI | QR code with exact amount for your UPI ID (works offline) |
-| ✅ Card | One-tap confirm |
-| ✅ Udhaar | Full or part payment, udhaar limit warning |
-| ✅ After save | Print, WhatsApp, New bill; optional auto-print |
-| ✅ Keyboard | Digits, `.`, Backspace, Delete, Enter, Esc, F2 |
+| Item grid | Picture (photo or emoji on category colour), name in screen language, price / kg or / piece, "Low" / "Out" badge |
+| Categories & search | Dry fruits, dates, seeds, berries, roasted, gift box, other + own; search in any language, barcode or PLU |
+| Weight | Grams on number pad or quick 50 g … 5 kg; "₹200 worth" mode; special rate for one bill; weighing scale button |
+| Pieces | +/− stepper on the bill line |
+| **Barcode scanner** | USB scanner works on every screen with nothing clicked; Gujarati/Hindi keyboard layout OK; repeat scan adds 1 more |
+| **Weight labels** | Labels printed by this POS (28-PLU-weight) and weighing-scale stickers (prefix + PLU + weight or price) add the exact weight / price |
+| Unknown barcode | Offers to create a new item with that code |
+| Customer | Walk-in or pick/add (same phone = same customer); wholesale customers get wholesale rates automatically |
+| Discount | ₹ or %; round-off to the rupee; MRP savings shown ("You saved ₹X") |
+| **Payment** | Cash (tap notes ₹10–₹500, coins, Exact → change shown big), UPI (QR with amount), Card, Udhaar (part payment, limit warning), **Split** (cash + UPI + card, rest udhaar) |
+| Voice | Speaks total and change in the screen language |
+| **Hold** | Keep a bill aside, serve the next customer, resume later |
+| Repeat | "Repeat last bill" for a regular customer |
+| Safety | Open bill survives a power cut; warning if selling more than stock |
+| After save | Print, WhatsApp, New bill; auto-print option; direct print without dialog (desktop app) |
 
-## 🖨️ Bill / receipt
-✅ Shop name, address, phone, GSTIN · ✅ bill no, date, time, customer (+ GSTIN) · ✅ items with qty (g/kg/pcs), rate, amount ·
-✅ subtotal, discount, round-off, total, payment, cash given & return · ✅ udhaar on this bill and total udhaar ·
-✅ GST inclusive split CGST + SGST per rate, HSN per item · ✅ footer message · ✅ optional UPI QR ·
-✅ 58 mm / 80 mm / A4 · ✅ bill in English / Gujarati / Hindi · ✅ WhatsApp text bill · ✅ test print.
+## 🧾 Bill (receipt)
+Shop, address, phone, GSTIN · "TAX INVOICE" when GST on · bill no., date, time, customer (+GSTIN) · items with qty, rate, amount, MRP, HSN ·
+subtotal, discount, round-off, total · paid by cash/UPI/card · cash given & change · udhaar on this bill and **total udhaar at that time** ·
+"You saved" · CGST/SGST split · footer · optional UPI QR · 58 mm / 80 mm / A4 · English / Gujarati / Hindi · WhatsApp text.
+Return slip shows positive amounts and "against bill".
 
 ## 📜 Bills
-✅ Day-wise list with ◀ ▶ and date picker · ✅ total bills & sale for the day · ✅ search by bill no / customer ·
-✅ view, reprint, WhatsApp · ✅ cancel bill (PIN) — stock returns, udhaar removed, shown struck-through.
+Day-wise list, ◀ ▶ and date, search, filters (cash, UPI, card, udhaar, returns, cancelled), day totals.
+Bill window: preview, print, WhatsApp, **return items** (part or all; cash back or reduce udhaar; R-numbers), **cancel bill** (stock back).
 
 ## 📦 Stock
 | Feature | Details |
 |---|---|
-| ✅ Item master | Name EN/GU/HI, category, kg or piece, sell price, wholesale price, buy price, GST 0/5/12/18, HSN, barcode, emoji/photo, low alert, show/hide |
-| ✅ Live stock | Opening + maal aaya − sold − wastage ± corrections |
-| ✅ Maal aaya | Qty, buy rate (updates buy price), supplier, paid now, expiry date |
-| ✅ Wastage | Reason: dried/weight loss, damaged, insects, other — counted as loss in profit |
-| ✅ Stock correction | Type real stock in item form; difference saved as "corrected" |
-| ✅ Packs & gift boxes | Item made of other items (e.g. Kaju 250 g pack, Diwali box). Selling reduces inside items. Cost = box cost + items. "Can make N" |
-| ✅ Alerts | Low stock count, expiry within 30 days (orange) / expired (red) |
-| ✅ Stock value | At buy price |
-| ✅ Stock history | All movements, delete wrong entry (PIN) |
-| ✅ Suppliers | Total maal, paid, pending; pay supplier |
+| Items | Names EN/GU/HI, category, kg or piece, sell / wholesale / buy price, MRP, GST %, HSN, barcode (scan into the box), PLU, shelf life, photo or picture, low alert, hide |
+| Live stock | opening + stock in − sold − wastage ± corrections (always summed, sync-safe) |
+| Item window | big tiles: Stock in · Wastage · Make packets · Print labels · Edit, last movements |
+| Stock in | qty, buy rate (updates cost), supplier, paid now, **paid from galla or bank/UPI**, expiry date |
+| Wastage | reason: dried / damaged / insects / other — counted as loss in profit |
+| **Packets** | "Packed in advance": make N packets from loose stock (loose −, packets +) and print their labels. "Made when sold": gift boxes reduce the items inside at sale time |
+| **Labels** | 50×25 / 38×25 / 50×30 / 75×50 mm; weight label for loose packs (barcode has the weight); EAN-13 / Code 128 codes verified with a barcode reader |
+| Lists | **Rate list** (print / WhatsApp), **change today's rates** for all items at once, **order list** of low items (print / WhatsApp to supplier) |
+| Alerts | low stock, expiry within 30 days, stock value |
+| Suppliers | total bought, paid, pending; pay supplier (galla or bank) |
+| History | every stock movement, delete wrong entry (PIN) |
 
-## 👥 Khata (customers)
-✅ Name, phone, address, GSTIN, old udhaar, retail/wholesale, udhaar limit · ✅ list sorted by highest udhaar ·
-✅ total udhaar in market · ✅ ledger with running balance, open bill from ledger · ✅ money received (cash/UPI) ·
-✅ WhatsApp reminder (in current language, with UPI ID) · ✅ advance (minus balance) shown.
+## 👥 Khata
+Customers (name, phone, address, GSTIN, retail / wholesale, old udhaar, udhaar limit) · list by highest udhaar · total udhaar in market ·
+ledger with running balance · money received (cash / UPI) · WhatsApp reminder · **remind all** · warning before deleting a customer who owes money.
 
 ## 💸 Expense
-✅ One-tap boxes: rent, salary, light bill, transport, tea/snacks, packing, repair, other · ✅ note · ✅ today & month total · ✅ delete (PIN).
+One-tap types (rent, salary, light, transport, tea, packing, repair, other) with note; today / month totals; month list.
 
-## 📊 Report (owner PIN)
-✅ Today / yesterday / last 7 days / this month / last month / any dates · ✅ total sale, bills, profit, **cash in drawer** ·
-✅ cash, UPI, card, udhaar given, udhaar received, expense · ✅ "how profit is counted" line ·
-✅ day-wise bars · ✅ item-wise qty, sale, profit · ✅ top customers · ✅ low stock · ✅ Excel export (bills, items).
+## 📊 Report
+Today / yesterday / 7 days / this month / last month / any dates · total sale, bills, returns, profit, **cash in drawer** ·
+money by cash / UPI / card · udhaar given / received · expenses · paid to suppliers · busy-hours or day-wise chart · "how profit is counted" ·
+item-wise sale & profit · top customers · low stock · Excel (bills, items).
+**Day close**: count notes & coins, expected vs counted, difference, cash kept for tomorrow.
+**Email report** now or **daily automatic** (desktop app via SMTP; browser/phone via sync server); offline outbox.
 
-## ⚙️ Settings (owner PIN)
-✅ Shop details, UPI ID, bill message · ✅ printer paper, bill language, auto print, GST on bill, QR on bill, test print ·
-✅ weighing scale on/off, baud rate · ✅ owner PIN, counter code · ✅ backup download, restore, reminder ·
-✅ online sync settings, last sync, pending count, sync now · ✅ add sample items, delete all data (double confirm + PIN).
+## ⚙️ Settings
+Shop details & UPI · printer & bill (paper, language, auto/direct print, GST, QR, label size) · barcode & scale (scan test, scale stickers,
+serial scale) · email reports (address, daily time, SMTP in desktop app, test email) · voice & sound · owner PIN & counter code ·
+backup / restore · online sync · about, run setup again, sample items, delete all.
 
-## 📲 Apps
-✅ Windows installer + portable (Electron) · ✅ Mac dmg (Intel + Apple Silicon) · ✅ Linux AppImage / deb ·
-✅ Android APK · ✅ iOS project / unsigned IPA (Capacitor) · ✅ desktop: direct (silent) printing, scale, links open in browser ·
-✅ mobile: print/backup/Excel via Share menu (RawBT for Bluetooth printers, Drive, WhatsApp) · ✅ app icon & splash ·
-✅ all apps built by GitHub Actions; tagged versions published as GitHub Releases.
+## 📲 Apps & sync
+Windows installer & portable, Mac dmg, Linux AppImage / deb (Electron) · Android APK, iOS project (Capacitor) · built by GitHub Actions ·
+sync server in Node (LAN or cloud) or PHP (cPanel hosting) · PWA from the server works offline · newest change wins, deletes sync, daily server backups.
 
-## 🌐 Platform
-✅ Works offline from a file · ✅ English / Gujarati / Hindi · ✅ big touch-friendly UI, works on touch screens, tablets, mobiles ·
-✅ data in IndexedDB (persistent storage requested) · ✅ installable PWA when opened from the server ·
-✅ optional sync server: LAN or cloud, many PCs/mobiles, per-shop data, daily server backups, wrong-password lock-out ·
-✅ PHP sync for normal cPanel hosting (single endpoint + SQLite).
+## 🛡️ Quality
+181 automated checks across 6 browser/server suites + translation check (439 words × 3 languages) — see [TESTING.md](TESTING.md) and [AUDIT.md](AUDIT.md).

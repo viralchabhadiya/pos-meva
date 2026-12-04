@@ -3,6 +3,57 @@
 All notable changes. Format: newest first. Versions follow `MAJOR.MINOR.PATCH`
 (the number is also in `APP_VERSION` in `app/app.js` and in the Settings footer).
 
+## [2.0.0] — 2026-12-04
+
+A new, professional look and many shop features. Same data — older versions upgrade automatically.
+
+### New look
+- Complete redesign as standard business software: dark side menu, clean top bar, white cards, one brand colour,
+  fixed payment colours (green cash, blue UPI, dark card, orange udhaar), SVG icons instead of emoji (docs/DESIGN.md).
+- Bundled **Hind / Hind Vadodara** fonts for English, Hindi and Gujarati — same look on every PC, offline.
+- Phone layout: menu at the bottom, sticky "N items · ₹total · View bill" bar, dialogs from the bottom.
+- First-run **setup wizard**: language → shop details → printer → start.
+
+### Billing
+- New **payment screen**: tap the notes the customer gives (₹10…₹500, coins, Exact) and see the change; UPI QR; card;
+  udhaar with part payment; **split payment** (cash + UPI + card, rest as udhaar).
+- **Hold bill** and serve the next customer; resume later. The open bill also survives a power cut / closing the app.
+- **Repeat last bill** for a regular customer.
+- **Spoken total and change** in English / Gujarati / Hindi (can be turned off).
+- MRP on items: bill shows MRP and "You saved ₹X".
+- Warning (not blocking) when selling more than the stock.
+- Keyboard: F2 sell screen, F4 cash payment.
+
+### Barcodes & packing
+- **USB barcode scanner works on every screen** without clicking anything; also with a Gujarati/Hindi keyboard layout.
+  Unknown code → "make a new item with this code".
+- **Weight labels**: pack loose dry fruit by hand, print a label with the weight inside the barcode; scanning adds the exact weight and price.
+- **Weighing-scale stickers** (EAN-13 with PLU + weight or price) are read automatically (Settings → Barcode & scale).
+- **Barcode label printing** (50×25, 38×25, 50×30, 75×50 mm) with shop name, item, weight/qty, price, MRP, packed and best-before dates.
+- **Make packets**: turn loose stock into packets (loose goes down, packets go up), print their labels in one go.
+- Packs can be "packed in advance" (own stock) or "made when sold" (gift boxes).
+
+### Bills, stock, khata
+- **Return items** from any bill (part or full; cash back or reduce udhaar), separate return numbers (R1, R2…).
+- Bill filters: cash, UPI, card, udhaar, returns, cancelled.
+- Item detail window with big action tiles; **change today's rates** for all items in one screen.
+- **Rate list** (print / WhatsApp) and **order list** of low items (print / WhatsApp to supplier).
+- Supplier payments record whether cash left the galla or was paid by bank/UPI.
+- **Remind all** customers with udhaar on WhatsApp; warning before deleting a customer who still owes money.
+
+### Report & cash
+- New report with busy-hours / day-wise chart, money-by-method bars, item-wise profit, top customers, low stock.
+- **Day close (galla count)**: count notes and coins, see expected cash, difference, cash kept for tomorrow (next day's opening cash).
+- **Email reports**: day report with Excel files; daily automatic email; works offline (outbox, sends when back online).
+  Desktop app sends itself (SMTP); browser/phone through the sync server (Node or PHP).
+
+### Platform
+- POS code split into modules (`app/js/`), barcode generator (`app/lib/barcode.js`), icon set (`app/lib/icons.js`).
+- Node server: `/api/email` with SMTP (`server/smtp.js`, no packages); PHP: `api/email.php`.
+- New data: `closings` (day close). New item fields: `mrp`, `plu`, `shelf`, `packMode`.
+- Tests: e2e 95, desktop/mobile bridges 20, barcode read-back 12, email 16, sync Node 20 / PHP 18, translation check.
+- Full code audit with 30 fixes — see docs/AUDIT.md.
+
 ## [1.1.0] — 2026-12-04
 
 ### Added

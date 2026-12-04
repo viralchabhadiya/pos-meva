@@ -2,34 +2,47 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sukhameva POS</title>
-<meta name="theme-color" content="#7a3e12">
+<meta name="theme-color" content="#111827">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header id="top">
-  <div class="brand" id="brand">🥜 <span id="shopName">Sukhameva POS</span></div>
-  <nav id="nav"></nav>
-  <div class="topright">
-    <button id="syncBtn" class="syncbtn" data-act="syncNow" title="Sync">☁️</button>
-    <button id="lockBtn" class="lockbtn hidden" data-act="lock" title="Lock">🔓</button>
-    <div class="langs" id="langs">
-      <button data-act="lang" data-l="en">EN</button>
-      <button data-act="lang" data-l="gu">ગુ</button>
-      <button data-act="lang" data-l="hi">हि</button>
-    </div>
+<div class="app" id="app">
+  <aside class="side">
+    <div class="mark"><img src="icon.png" alt=""></div>
+    <nav id="nav" aria-label="Main"></nav>
+    <div class="side-foot" id="sideFoot"></div>
+  </aside>
+  <div class="mainwrap">
+    <header class="top">
+      <div class="title"><h1 id="pageTitle">Sukhameva POS</h1><small id="shopName"></small></div>
+      <div class="tools" id="tools"></div>
+    </header>
+    <main id="main"><div class="empty">…</div></main>
   </div>
-</header>
-<main id="main"><div class="loading">⏳</div></main>
-<div id="modal" class="modal hidden"><div class="box" id="modalBox"></div></div>
-<div id="toast" class="toast"></div>
+</div>
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <div id="print"></div>
 <script src="lib/qrcode.js"></script>
+<script src="lib/icons.js"></script>
+<script src="lib/barcode.js"></script>
 <script src="i18n.js"></script>
-<script src="app.js"></script>
+<script src="js/core.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/print.js"></script>
+<script src="js/sell.js"></script>
+<script src="js/bills.js"></script>
+<script src="js/stock.js"></script>
+<script src="js/khata.js"></script>
+<script src="js/expense.js"></script>
+<script src="js/report.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>

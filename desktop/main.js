@@ -23,7 +23,7 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith('file://')) { e.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); }
+    if (!url.startsWith('file://')) { e.preventDefault(); if (/^(https?:|mailto:|tel:|whatsapp:)/i.test(url)) shell.openExternal(url); }
   });
   // F11 full screen, Ctrl+Shift+I developer tools (for support)
   win.webContents.on('before-input-event', (e, input) => {
@@ -33,6 +33,14 @@ function createWindow() {
   });
   win.on('closed', () => { win = null; });
 }
+
+// Email a report with the shop's SMTP settings (desktop app sends mail itself, no server needed)
+ipcMain.handle('pos:mail', async (event, job) => {
+  const { sendMail } = require('./lib/smtp.js');
+  const s = (job && job.smtp) || {};
+  await sendMail({ host: s.host, port: s.port, secure: s.secure, user: s.user, pass: s.pass, from: s.from }, job.msg || {});
+  return true;
+});
 
 // Print the bill. silent = straight to the default printer, no dialog.
 ipcMain.handle('pos:print', (event, opts) => new Promise((resolve, reject) => {

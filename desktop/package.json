@@ -1,7 +1,7 @@
 {
   "name": "sukhameva-pos",
   "productName": "Sukhameva POS",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "description": "Sukhameva POS - billing and stock for dry fruit shops",
   "author": "Sukhameva POS",
   "license": "MIT",
@@ -23,7 +23,7 @@
     "appId": "in.sukhameva.pos",
     "productName": "Sukhameva POS",
     "artifactName": "SukhamevaPOS-${version}-${os}-${arch}.${ext}",
-    "files": ["main.js", "preload.js", "www/**/*"],
+    "files": ["main.js", "preload.js", "lib/**/*", "www/**/*"],
     "directories": { "output": "dist", "buildResources": "build" },
     "win": {
       "target": [
