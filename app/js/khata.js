@@ -2,8 +2,8 @@
 'use strict';
 
 RENDER.cust = function () {
-  const b = balances(), q = S.custQ.toLowerCase().trim();
-  const list = DB.all('customers').filter(c => !q || c.name.toLowerCase().includes(q) || (c.phone || '').includes(q))
+  const b = balances(), q = normQ(S.custQ), qd = digitsOnly(q);
+  const list = DB.all('customers').filter(c => matchQ(q, c.name, c.addr) || (qd.length >= 3 && digitsOnly(c.phone).includes(qd)))
     .sort((a, c) => (b[c.id] || 0) - (b[a.id] || 0) || a.name.localeCompare(c.name));
   const live = DB.all('customers');
   const totalDue = live.reduce((a, c) => a + Math.max(0, b[c.id] || 0), 0);
@@ -14,6 +14,7 @@ RENDER.cust = function () {
     <div class="toolbar"><label class="search">${ic('search')}<input id="custQ" placeholder="${t('search_name_phone')}" value="${esc(S.custQ)}"></label>
       <span class="grow"></span>
       ${nDue ? `<button class="btn" data-act="remindAll">${ic('message-circle')}${t('remind_all')}</button>` : ''}
+      <button class="btn" data-act="xlsDialog" data-k="cust">${ic('file-spreadsheet')}Excel</button>
       <button class="btn primary" data-act="editCust" data-id="">${ic('user-plus')}${t('new_customer')}</button></div>
     ${list.length ? `<div class="table-wrap"><table><thead><tr><th>${t('name')}</th><th>${t('phone')}</th><th class="n">${t('udhaar')}</th><th></th></tr></thead><tbody>
     ${list.map(c => `<tr class="click" data-act="custLedger" data-id="${c.id}"><td><div class="cell-item"><span class="avatar ${c.type === 'wholesale' ? 'ws' : ''}">${esc(c.name.slice(0, 1).toUpperCase())}</span>
@@ -35,8 +36,8 @@ function editCust(id) {
       <label class="field full"><span>${t('address')}</span><input id="cfAddr" value="${esc(c ? c.addr || '' : '')}"></label>
       <label class="field"><span>${t('cust_type')}</span><select id="cfType"><option value="retail">${t('retail')}</option>
         <option value="wholesale" ${c && c.type === 'wholesale' ? 'selected' : ''}>${t('wholesale')}</option></select></label>
-      <label class="field"><span>${t('old_udhaar')} (₹)</span><input id="cfOpen" type="number" step="any" value="${c ? c.opening || 0 : 0}"></label>
-      <label class="field"><span>${t('credit_limit')} (₹)</span><input id="cfLimit" type="number" step="any" value="${c && num(c.limit) ? c.limit : ''}" placeholder="${t('no_limit')}"></label>
+      <label class="field"><span>${t('old_udhaar')} (₹)</span><input id="cfOpen" inputmode="decimal" autocomplete="off" value="${c ? c.opening || 0 : 0}"></label>
+      <label class="field"><span>${t('credit_limit')} (₹)</span><input id="cfLimit" inputmode="decimal" autocomplete="off" value="${c && num(c.limit) ? c.limit : ''}" placeholder="${t('no_limit')}"></label>
       <label class="field"><span>GSTIN <small>${t('optional')}</small></span><input id="cfGst" value="${esc(c ? c.gstin || '' : '')}"></label></div>`,
     foot: `${c ? `<button class="btn danger-ghost lg" data-act="delCust" data-id="${c.id}" style="margin-right:auto">${ic('trash-2')}${t('delete')}</button>` : ''}
       ${btnCancel()}<button class="btn primary lg" data-act="saveCust" data-id="${c ? c.id : ''}">${ic('check')}${t('save')}</button>`
@@ -69,8 +70,8 @@ function custLedger(id) {
         <button class="btn primary lg" data-act="recvPay" data-id="${c.id}">${ic('hand-coins')}${t('money_in')}</button>
         ${c.phone && run > 0 ? `<button class="btn lg" data-act="waRemind" data-id="${c.id}">${ic('message-circle')}${t('remind')}</button>` : ''}
         <button class="btn lg" data-act="editCust" data-id="${c.id}">${ic('pencil')}${t('edit')}</button></div>
-      ${rows.length ? `<div class="table-wrap"><table><thead><tr><th>${t('date')}</th><th>${t('detail')}</th><th class="n">${t('udhaar')} +</th><th class="n">${t('paid')} −</th><th class="n">${t('balance')}</th><th></th></tr></thead><tbody>
-      ${rows.slice().reverse().map(r => `<tr><td class="num">${r.date ? fmtDate(r.date) : ''}</td><td><span class="row" style="gap:6px;flex-wrap:nowrap">${ic(r.icon, 'ic-sm')}${r.txt}</span></td>
+      ${rows.length ? `<div class="table-wrap"><table class="ledger"><thead><tr><th class="d">${t('date')}</th><th>${t('detail')}</th><th class="n">${t('udhaar')} +</th><th class="n">${t('paid')} −</th><th class="n">${t('balance')}</th><th></th></tr></thead><tbody>
+      ${rows.slice().reverse().map(r => `<tr><td class="num d">${r.date ? fmtDate(r.date) : ''}</td><td><span class="row" style="gap:6px;flex-wrap:nowrap">${ic(r.icon, 'ic-sm')}${r.txt}</span>${r.date ? `<small class="dsub muted num">${fmtDate(r.date)}</small>` : ''}</td>
         <td class="n">${r.plus ? money(r.plus) : ''}</td><td class="n">${r.minus ? money(r.minus) : ''}</td><td class="n"><b>${money(r.bal)}</b></td>
         <td class="n">${r.sid ? `<button class="btn sm icon ghost" data-act="viewBill" data-id="${r.sid}" aria-label="${t('view')}">${ic('eye', 'ic-sm')}</button>` : r.pid ? `<button class="btn sm icon ghost" data-act="delPay" data-id="${r.pid}" aria-label="${t('delete')}">${ic('trash-2', 'ic-sm')}</button>` : ''}</td></tr>`).join('')}
       </tbody></table></div>` : emptyBox('book-open', t('no_entries'))}`

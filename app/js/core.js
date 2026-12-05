@@ -12,8 +12,13 @@ const r3 = n => Math.round((+n || 0) * 1000) / 1000;
 /* Gujarati (૦-૯) and Devanagari (०-९) digits → 0-9, so numbers work with an Indian keyboard layout too */
 const asciiDigits = s => String(s ?? '').replace(/[\u0966-\u096F\u0AE6-\u0AEF]/g, c => String((c.charCodeAt(0) - 0x0966) % 0x180));
 const num = v => { const n = parseFloat(asciiDigits(v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
+const digitsOnly = s => asciiDigits(s).replace(/\D/g, '');
+/* search text: same digits whatever keyboard typed them, no case */
+const normQ = s => asciiDigits(s).toLowerCase().trim();
+const matchQ = (q, ...fields) => !q || fields.some(x => x != null && x !== '' && normQ(x).includes(q));
+const validEmail = s => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(String(s || '').trim());
 const money = n => (r2(n) < 0 ? '-₹' : '₹') + Math.abs(r2(n)).toLocaleString('en-IN', { maximumFractionDigits: 2 });
-const money0 = n => (n < 0 ? '-₹' : '₹') + Math.abs(Math.round(n)).toLocaleString('en-IN');
+const money0 = n => { const v = Math.round(+n || 0); return (v < 0 ? '-₹' : '₹') + Math.abs(v).toLocaleString('en-IN'); };
 const pad = n => String(n).padStart(2, '0');
 const ymd = ts => { const d = new Date(ts); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 const fromYmd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1).getTime(); };
@@ -71,6 +76,7 @@ const DB = {
     for (const r of await DB.getAll('kv')) DB.kv[r.k] = r.v;
   },
   write(store, val) {
+    if (typeof TAB !== 'undefined' && TAB.lost) return; // this window gave way to another one: it must not write
     try {
       const tx = DB.idb.transaction(store, 'readwrite');
       tx.objectStore(store).put(val);
@@ -107,7 +113,7 @@ const DEFAULT_CFG = {
   shop: 'My Dry Fruit Shop', addr: '', phone: '', gstin: '', upi: '', footer: 'Thank you! Visit again',
   paper: '80', autoPrint: false, silentPrint: false, gstOn: false, billLang: 'en', pin: '', dev: '', printQr: false,
   scale: false, baud: 9600, lang: 'en', voice: true, sound: true,
-  label: { size: '50x25', showShop: true },
+  label: { size: '50x25', showShop: true }, printer: { bill: '', label: '' },
   scaleLabel: { on: false, prefix: '20', plu: 5, value: 'weight' },
   mail: { to: '', auto: false, time: '21:00', smtp: { host: '', port: 465, secure: 'ssl', user: '', pass: '', from: '' } },
   sync: { url: '', shop: '', key: '', auto: true }
@@ -117,7 +123,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 function loadCfg() {
   const saved = DB.getKV('settings', {});
   CFG = Object.assign(clone(DEFAULT_CFG), saved);
-  for (const k of ['label', 'scaleLabel', 'mail', 'sync']) CFG[k] = Object.assign(clone(DEFAULT_CFG[k]), saved[k] || {});
+  for (const k of ['label', 'printer', 'scaleLabel', 'mail', 'sync']) CFG[k] = Object.assign(clone(DEFAULT_CFG[k]), saved[k] || {});
   CFG.mail.smtp = Object.assign(clone(DEFAULT_CFG.mail.smtp), (saved.mail || {}).smtp || {});
 }
 function saveCfg() { DB.setKV('settings', CFG); }
@@ -236,12 +242,19 @@ function nextNo(ret) {
   return pre + (max + 1);
 }
 const nextBillNo = () => nextNo(false);
-/* how much of each line of a bill has already been returned */
-function returnedQty(saleId) {
-  const m = {};
-  for (const r of DB.all('sales')) if (r.ret === saleId) for (const it of r.items) { const k = it.pid + '|' + it.r; m[k] = r3((m[k] || 0) - num(it.q)); }
-  return m;
+/* how much of each line of a bill can still come back. Returns are matched to the bill's lines in order,
+ * so two lines of the same item at the same rate (e.g. two weighed bags) are both returnable. */
+function returnLeft(s) {
+  const back = {};
+  for (const r of DB.all('sales')) if (r.ret === s.id) for (const it of r.items) { const k = it.pid + '|' + it.r; back[k] = (back[k] || 0) - num(it.q); }
+  return s.items.map(it => {
+    const k = it.pid + '|' + it.r, used = Math.max(0, Math.min(num(it.q), back[k] || 0));
+    back[k] = (back[k] || 0) - used;
+    return Math.max(0, r3(num(it.q) - used));
+  });
 }
+/* money of a bill not yet given back by returns (never refund more than the bill) */
+const refundLeft = s => Math.max(0, r2(num(s.total) + DB.all('sales').filter(r => r.ret === s.id).reduce((a, r) => a + num(r.total), 0)));
 
 /* ---------- suppliers, expiry ---------- */
 function supplierTotals() {
@@ -271,8 +284,14 @@ function newPlu() {
   let n = 101; while (used.has(n)) n++;
   return String(n);
 }
-/* weight label made by this POS: 28 + PLU(5) + grams(5) + check */
-const weightLabelCode = (p, grams) => BARCODE.makeEan('28' + String(+p.plu).padStart(5, '0') + String(Math.round(grams)).padStart(5, '0'));
+/* PLU = short item number used by weight labels and weighing scales: digits only, 1 to 99999 */
+const pluOk = plu => /^\d{1,6}$/.test(String(plu)) && +plu >= 1 && +plu <= 99999;
+/* weight label made by this POS: 28 + PLU(5) + grams(5) + check. null when it cannot be made (bad PLU, 0 g or over 99.999 kg) */
+const weightLabelCode = (p, grams) => {
+  const g = Math.round(+grams || 0);
+  if (!p || !pluOk(p.plu) || g < 1 || g > 99999) return null;
+  return BARCODE.makeEan('28' + String(+p.plu).padStart(5, '0') + String(g).padStart(5, '0'));
+};
 /* read a weighing-scale or POS weight label → {p, q (kg), a (₹ or null)} */
 function parseWeightLabel(code) {
   if (!/^\d{13}$/.test(code)) return null;
@@ -295,7 +314,7 @@ function parseWeightLabel(code) {
 /* ---------- report numbers ---------- */
 function calcReport(from, to) {
   const sales = DB.all('sales').filter(s => s.date >= from && s.date < to);
-  const R = { bills: 0, returns: 0, retAmt: 0, total: 0, cash: 0, upi: 0, card: 0, credit: 0, recv: 0, recvCash: 0, exp: 0, cost: 0, tax: 0, disc: 0,
+  const R = { bills: 0, returns: 0, retAmt: 0, total: 0, cash: 0, upi: 0, card: 0, credit: 0, recv: 0, recvCash: 0, exp: 0, expCash: 0, cost: 0, tax: 0, disc: 0,
     waste: 0, items: {}, days: {}, custs: {}, sales, hours: new Array(24).fill(0) };
   for (const s of sales) {
     if (isReturn(s)) { R.returns++; R.retAmt += -num(s.total); } else R.bills++;
@@ -312,16 +331,17 @@ function calcReport(from, to) {
     }
   }
   for (const p of DB.all('payments')) if (p.date >= from && p.date < to) { R.recv += num(p.amt); if (p.mode !== 'upi') R.recvCash += num(p.amt); }
-  for (const e of DB.all('expenses')) if (e.date >= from && e.date < to) R.exp += num(e.amt);
+  // expenses: all lower the profit, only those paid from the galla (cash) lower the drawer
+  for (const e of DB.all('expenses')) if (e.date >= from && e.date < to) { R.exp += num(e.amt); if (e.mode !== 'bank') R.expCash += num(e.amt); }
   // money paid to suppliers in cash (from the galla) — at stock-in or later
   R.supCash = 0; R.supPaid = 0;
   for (const m of DB.all('stock')) if (m.type === 'in' && m.date >= from && m.date < to && num(m.paid)) { R.supPaid += num(m.paid); if (m.payMode === 'cash') R.supCash += num(m.paid); }
   for (const p of DB.all('supay')) if (p.date >= from && p.date < to) { R.supPaid += num(p.amt); if (p.mode === 'cash') R.supCash += num(p.amt); }
   for (const m of DB.all('stock')) if (m.date >= from && m.date < to && (m.type === 'waste' || m.type === 'out'))
     R.waste += Math.abs(num(m.qty)) * unitCost(DB.get('products', m.pid) || {});
-  for (const k of ['total', 'cash', 'upi', 'card', 'credit', 'recv', 'recvCash', 'exp', 'tax', 'disc', 'waste', 'retAmt', 'supCash', 'supPaid']) R[k] = r2(R[k]);
+  for (const k of ['total', 'cash', 'upi', 'card', 'credit', 'recv', 'recvCash', 'exp', 'expCash', 'tax', 'disc', 'waste', 'retAmt', 'supCash', 'supPaid']) R[k] = r2(R[k]);
   R.gross = R.total - R.tax - R.cost; R.net = R.gross - R.exp - R.waste;
-  R.drawerIn = r2(R.cash + R.recvCash - R.exp - R.supCash);
+  R.drawerIn = r2(R.cash + R.recvCash - R.expCash - R.supCash);
   return R;
 }
 /* opening cash in drawer for a day = what was kept at the last day-close before it */

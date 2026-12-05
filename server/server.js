@@ -107,12 +107,13 @@ const mailLog = new Map(); // shop -> send times (max 30 emails an hour, so the 
 async function handleEmail(req, res) {
   const a = await authed(req, res); if (!a) return;
   const m = a.body.msg || {};
-  const now = Date.now(), sent = (mailLog.get(a.shop) || []).filter(x => now - x < 3600e3);
-  if (sent.length >= 30) return send(res, 429, { ok: false, error: 'Too many emails this hour' });
-  sent.push(now); mailLog.set(a.shop, sent);
   if (!SMTP.host) return send(res, 503, { ok: false, error: 'Email is not set up on the server (smtp in config.json)' });
   const to = String(m.to || '').trim();
   if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(to)) return send(res, 400, { ok: false, error: 'Bad email address' });
+  // only real send attempts count towards the hourly limit
+  const now = Date.now(), sent = (mailLog.get(a.shop) || []).filter(x => now - x < 3600e3);
+  if (sent.length >= 30) return send(res, 429, { ok: false, error: 'Too many emails this hour' });
+  sent.push(now); mailLog.set(a.shop, sent);
   const atts = (Array.isArray(m.attachments) ? m.attachments : []).slice(0, 5)
     .map(x => ({ filename: String(x.filename || 'file.csv').replace(/[^\w.-]/g, '_').slice(0, 80), content: String(x.content || ''), contentType: /^[\w.+-]+\/[\w.+-]+$/.test(x.contentType || '') ? x.contentType : 'text/plain' }));
   try {
@@ -143,12 +144,16 @@ async function handleSync(req, res) {
     }
   }
   if (changed) save(shop, d);
-  const out = [];
+  // changes newer than the device's last sync, oldest first; with "max" in parts (the device asks again while more = true)
+  const all = [];
   for (const c in d.cols) for (const id in d.cols[c]) {
     const e = d.cols[c][id];
-    if (e.rev > since && !pushed.has(c + '/' + id)) out.push({ c, r: e.r });
+    if (e.rev > since && !pushed.has(c + '/' + id)) all.push({ rev: e.rev, c, r: e.r });
   }
-  send(res, 200, { ok: true, rev: d.rev, changes: out, time: Date.now() });
+  all.sort((x, y) => x.rev - y.rev);
+  const max = Math.min(Math.max(+body.max || 0, 0), 20000);
+  const more = max > 0 && all.length > max, page = more ? all.slice(0, max) : all;
+  send(res, 200, { ok: true, rev: more ? page[page.length - 1].rev : d.rev, more, changes: page.map(x => ({ c: x.c, r: x.r })), time: Date.now() });
 }
 
 const MIME = {

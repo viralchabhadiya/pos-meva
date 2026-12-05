@@ -42,11 +42,16 @@ ipcMain.handle('pos:mail', async (event, job) => {
   return true;
 });
 
-// Print the bill. silent = straight to the default printer, no dialog.
+// Print a bill or labels. silent = no print window. deviceName = the printer chosen in Settings (bill / label printer),
+// pageSize = label size in microns, e.g. {width: 50000, height: 25000}.
 ipcMain.handle('pos:print', (event, opts) => new Promise((resolve, reject) => {
-  event.sender.print({ silent: !!(opts && opts.silent), printBackground: true, margins: { marginType: 'none' } },
-    (ok, reason) => (ok || reason === 'cancelled' ? resolve(true) : reject(new Error(reason || 'print failed'))));
+  const o = opts || {}, job = { silent: !!o.silent, printBackground: true, margins: { marginType: 'none' } };
+  if (typeof o.deviceName === 'string' && o.deviceName) job.deviceName = o.deviceName;
+  if (o.pageSize && +o.pageSize.width > 0 && +o.pageSize.height > 0) job.pageSize = { width: Math.round(+o.pageSize.width), height: Math.round(+o.pageSize.height) };
+  event.sender.print(job, (ok, reason) => (ok || reason === 'cancelled' ? resolve(true) : reject(new Error(reason || 'print failed'))));
 }));
+// Printers of this PC, for the bill printer / label printer choice in Settings
+ipcMain.handle('pos:printers', async event => (await event.sender.getPrintersAsync()).map(p => ({ name: p.name, isDefault: !!p.isDefault })));
 
 function menu() {
   if (process.platform !== 'darwin') { Menu.setApplicationMenu(null); return; }

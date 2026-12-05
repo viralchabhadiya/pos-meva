@@ -1,7 +1,44 @@
 # Changelog
 
 All notable changes. Format: newest first. Versions follow `MAJOR.MINOR.PATCH`
-(the number is also in `APP_VERSION` in `app/app.js` and in the Settings footer).
+(the number is also in `APP_VERSION` in `app/js/main.js` and in the Settings footer).
+
+## [2.1.0] — 2026-12-05
+
+Second full audit: everything checked again, 32 bugs fixed, 8 gaps closed (details: docs/AUDIT.md). Same data — v1 and v2 upgrade automatically.
+
+### Fixed — money and data
+- Returns: two weighed bags of the same item on one bill can both be returned; several part-returns never give back
+  more than the bill; "Return everything" gives back exactly what is left.
+- Old bills can no longer be cancelled (that changed an already counted day); use Return items → Return everything.
+- Owner PIN typed with a Gujarati / Hindi keyboard was saved empty or wrong. Every number box now takes ૧૨૩ / १२३ digits.
+- Split payment bill now prints cash given and change. An udhaar bill paid fully at once is saved as cash.
+- Saving an item no longer undoes a sale that came from another counter meanwhile; an empty stock box changes nothing.
+- Rent / salary paid from the bank no longer lowers the cash expected in the galla (expenses now have "paid from").
+- An item's own barcode wins over a weight label that looks the same; weight labels with a bad PLU are refused, not printed unreadable.
+- Number + Enter + tap + number typed very fast was taken as a barcode.
+- Day close: minus counts not accepted; the daily report email is sent once (not again after the day close).
+
+### Fixed — sync, email, apps
+- Big shops / restored backups now sync in parts (was: one huge request, failed on the server limit).
+- Opening the POS in two windows on one PC is prevented (it caused double bill numbers); "Use here" moves it.
+- A failing email waits longer after each try (2 → 60 minutes) instead of every minute; outbox list with delete / send now.
+- PHP server: 30 emails per shop per hour (like the Node server); mail reply reading fixed.
+- Email headers: long Gujarati / Hindi subjects folded; sender name encoded; a new line can never add a header.
+- WhatsApp and customer search work with Gujarati digits, +91, spaces and a leading 0.
+
+### New
+- **Supplier ledger**: every purchase and payment with running balance; delete a wrong payment (PIN).
+- **Day close history** in Report.
+- **Excel**: download / bring back items and customers (udhaar list to Excel, add many items or customers at once).
+- **Slow / Bluetooth scanners** work (8–14 digits + Enter with no box selected, or in the search box).
+- Desktop app: choose the **bill printer** and the **label printer** (labels get their own paper size).
+- Counter code in Sync settings, and a warning when two counters print the same bill numbers.
+- Tab key stays inside an open dialog.
+
+### Tests
+- New suite `tests/audit.test.js` (57 checks): every fix above, opening v1.0 data, one-window rule, and 10 rules checked over
+  160 random bills / returns / payments. Sync tests: changes in parts. SMTP tests: headers, PHP hourly limit. 259 checks in total.
 
 ## [2.0.0] — 2026-12-04
 

@@ -18,7 +18,8 @@ async function sale(page) {
     const { ctx, page } = await openApp(browser);
     await page.addInitScript(() => {
       window.__prints = []; window.__mails = [];
-      window.posDesktop = { print: async o => { window.__prints.push(o); return true; }, sendMail: async job => { window.__mails.push(job); return true; } };
+      window.posDesktop = { print: async o => { window.__prints.push(o); return true; }, sendMail: async job => { window.__mails.push(job); return true; },
+        printers: async () => [{ name: 'TVS RP3160 (bill)', isDefault: true }, { name: 'TSC TE244 (labels)', isDefault: false }] };
     });
     await load(page);
     await sale(page);
@@ -33,6 +34,18 @@ async function sale(page) {
     await page.click('#nav [data-s="bills"]'); await page.click('#main [data-act="printBill"]'); await page.waitForTimeout(150);
     const p2 = await page.evaluate(() => window.__prints);
     check('direct (silent) print after setting', p2.length === 2 && p2[1].silent === true, p2);
+    // two printers: bills on the thermal printer, barcode labels on the label printer (own paper size)
+    await page.click('#nav [data-s="settings"]'); await page.click('[data-act="setSec"][data-k="bill"]');
+    await page.waitForSelector('#sPrnLabel option[value="TSC TE244 (labels)"]', { state: 'attached' });
+    await page.selectOption('#sPrnBill', 'TVS RP3160 (bill)'); await page.selectOption('#sPrnLabel', 'TSC TE244 (labels)'); await page.click('[data-act="saveSettings"]');
+    await page.click('#nav [data-s="bills"]'); await page.click('#main [data-act="printBill"]'); await page.waitForTimeout(150);
+    await page.evaluate(() => { labelsDialog('p_kajupack250'); }); await page.click('[data-act="labelsPrint"]'); await page.waitForTimeout(150);
+    const p3 = await page.evaluate(() => window.__prints.slice(-2));
+    check('bill goes to the bill printer', p3[0].deviceName === 'TVS RP3160 (bill)' && p3[0].silent === true && !p3[0].pageSize, p3[0]);
+    check('labels go to the label printer, 50×25 mm paper', p3[1].deviceName === 'TSC TE244 (labels)' && p3[1].silent === true && p3[1].pageSize.width === 50000 && p3[1].pageSize.height === 25000, p3[1]);
+    await page.evaluate(() => { CFG.printer.label = ''; saveCfg(); labelsDialog('p_kajupack250'); }); await page.click('[data-act="labelsPrint"]'); await page.waitForTimeout(150);
+    const p4 = await page.evaluate(() => window.__prints.slice(-1)[0]);
+    check('no label printer chosen: labels show the print window (never silently on the bill printer)', p4.silent === false && !p4.deviceName, p4);
     await page.click('#nav [data-s="settings"]'); await page.click('[data-act="setSec"][data-k="mail"]');
     check('SMTP settings shown in desktop app', await page.isVisible('#mHost'));
     await page.fill('#mTo', 'owner@example.com'); await page.fill('#mHost', 'smtp.gmail.com'); await page.fill('#mUser', 'shop@gmail.com'); await page.fill('#mPass', 'app-pass');

@@ -25,7 +25,8 @@ Double-click `SukhamevaPOS-…-win-x64.exe` → Next → Install. A **Sukhameva 
 Windows may say "Windows protected your PC" (the app is not code-signed): click **More info → Run anyway**.
 No installer allowed? Use the `…-portable.exe` (runs without installing).
 
-Desktop-app extras: **Print directly** (Settings → Printer & bill) prints on the default printer with no print window;
+Desktop-app extras: **Print directly** (Settings → Printer & bill) prints with no print window; choose a **bill printer** and a
+**label printer** there (labels get their own paper size);
 **email reports** are sent by the app itself (Settings → Email reports → SMTP); F11 = full screen; weighing scale (first serial/USB port).
 
 ### Mac
@@ -40,6 +41,7 @@ Copy `SukhamevaPOS-android.apk` to the phone (WhatsApp to yourself / USB / Drive
 On mobile:
 - **Print** opens the Share menu. For a Bluetooth thermal printer install the free **RawBT** app and choose it.
 - **Backup** opens Share: save to Google Drive or send on WhatsApp. **Restore**: Settings → Restore → pick the file.
+- Spoken total / change does not work in the Android app (Android's web view has no speech engine); the amounts are always shown big.
 
 ### iPhone / iPad
 Apple allows installing only signed apps. Options:
@@ -80,8 +82,9 @@ keep it safe, and add GitHub secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 rele
 For the Play Store upload an AAB: `npx cap build android --androidreleasetype AAB …`.
 
 ## How the apps talk to the POS
-The POS checks what it runs in (`NATIVE` in `app/app.js`):
-- Desktop: `window.posDesktop.print({silent})` from `desktop/preload.js` → Electron prints. Web links open in the normal browser.
+The POS checks what it runs in (`NATIVE` in `app/js/core.js`):
+- Desktop: `window.posDesktop.print({silent, deviceName, pageSize})` and `posDesktop.printers()` from `desktop/preload.js` → Electron prints
+  on the chosen bill / label printer. `posDesktop.sendMail` sends report emails. Web links open in the normal browser.
 - Mobile: `Capacitor.Plugins.Filesystem` + `Share` for backup, Excel and bill sharing; WhatsApp links open the WhatsApp app.
 - Browser: normal print dialog and downloads.
 Tested by `tests/native.test.js` (fakes both bridges).

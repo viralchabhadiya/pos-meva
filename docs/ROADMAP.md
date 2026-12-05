@@ -3,8 +3,10 @@
 Priority comes from shop feedback. Rule: a new feature must not add steps to normal billing.
 
 Done in v2.0: hold bills, returns, multi-item labels, weighing-scale stickers, split payment, day close, email reports, rate & order lists.
+Done in v2.1: supplier ledger, day-close history, Excel import / export, expense paid from bank, bill & label printer choice, Bluetooth scanners,
+one window per PC, sync in parts, PHP email limit.
 
-## Next (v2.1)
+## Next (v2.2)
 - **Archive old years** (keep the last 2 years in memory, older bills in a separate file) — for very busy shops after many years.
 - Purchase entry for many items at once (one supplier bill), with GST input.
 - Batch-wise stock with FIFO and per-batch cost and expiry.
@@ -19,4 +21,5 @@ Done in v2.0: hold bills, returns, multi-item labels, weighing-scale stickers, s
 - Owner dashboard on the server for several shops / branches.
 - GST reports (GSTR-1 summary, HSN summary), B2B tax invoice format.
 - Code-signed Windows / Mac apps; Play Store / App Store listing.
-- Hourly email limit on the PHP server too.
+- Email report and Excel headings in Gujarati / Hindi.
+- Spoken amounts in the Android app (needs a native text-to-speech plugin).

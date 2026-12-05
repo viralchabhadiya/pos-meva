@@ -1,4 +1,119 @@
-# Audit report — Sukhameva POS v2.0.0
+# Audit report — Sukhameva POS
+
+Two full audits so far. Newest first.
+
+- [Second audit — v2.1.0 (5 Dec 2026)](#second-audit--v210-5-dec-2026): 32 bugs fixed, 8 gaps closed, new test suite with random invariants.
+- [First audit — v2.0.0 (4 Dec 2026)](#first-audit--v200-4-dec-2026): 30 bugs fixed.
+
+# Second audit — v2.1.0 (5 Dec 2026)
+
+**Asked by the owner:** "check everything that was done once more, find gaps and bugs, fix them."
+**Scope:** everything again — all 13 POS modules, both sync servers, the email sender, the desktop app, the mobile wrapper,
+tests, CI and documents.
+
+## How the audit was done
+1. Every file was read again line by line, this time also looking at **what happens over time**: data from older versions,
+   two counters, two windows on one PC, a big shop after years, a failing email, Excel files coming back.
+2. Every finding got a fix **and** a check in the new suite `tests/audit.test.js` (57 checks), or in the existing suites.
+3. **Random testing:** the new suite makes 160 random bills (loose, packets, weight labels, discounts, cash / UPI / card /
+   udhaar / split), partial and full returns, udhaar payments, stock moves and cancels, then checks 10 rules that must
+   always hold (below). During the audit it also ran 4 × 500 steps with other seeds (≈ 1,000 bills, 355 returns): all rules held.
+4. The new tests found 2 more bugs themselves (B-11, B-28).
+
+## Result
+| | Before | After |
+|---|---|---|
+| Automated checks | 181 | **259** checks + 454 words × 3 languages |
+| Test suites | 7 | **8** (new: `audit`) |
+| Known open bugs | 32 found below | **0** |
+
+## Findings and fixes
+**High** = wrong money / data, or a feature fails for many users · **Medium** = wrong or confusing in some cases · **Low** = polish, hardening.
+
+| # | Sev. | Where | Problem | Fix | Checked by |
+|---|---|---|---|---|---|
+| B-1 | High | `bills.js` return | A bill with two lines of the same item at the same rate (two weighed bags from weight labels): after returning bag 1, **bag 2 could not be returned**. | Returns are matched to the bill's lines in order (`returnLeft`). | audit: two weighed bags |
+| B-2 | High | `bills.js` return | Several part-returns of a discounted bill could give back ₹1–2 **more than the bill** (each was rounded up on its own). | Never more than what is left of the bill; when everything left comes back, exactly what is left (`refundLeft`). | audit: 3 returns of ₹383 bill = ₹383; random rule "refund ≤ bill" |
+| B-3 | High | `bills.js` cancel | Cancelling an **old** bill changed that old day's sale and galla (already counted at day close) while the money went back today. | Only today's bills can be cancelled. Old bills: Return items → **Return everything** (money back today). | audit: no cancel on yesterday's bill, also not by a stale button |
+| B-4 | High | `settings.js` PIN | A PIN typed with a Gujarati / Hindi keyboard (૧૨૩૪) was saved **empty or partial** — the owner lock did not work. | Indian digits converted before saving. | audit: ૧૨૩૪ saved as 1234, unlocks |
+| B-5 | High | all number boxes | The browser's number boxes **refuse Gujarati / Hindi digits**: price, stock, stock-in rate, label weight, old udhaar, day-close count, return quantity, rates, order list, SMTP port stayed empty → saved as 0. | Text boxes with a number keyboard (`inputmode`), read with `num()`. | audit: price ૯૫૦, cost ७००, return ૨૫૦ g |
+| B-6 | Medium | `print.js` | Split payment (UPI + cash): the printed bill did not show **cash given / give back**. | Change = cash given − cash part of the bill. | audit: UPI 600 + cash 500 → give back ₹100 |
+| B-7 | Medium | `sell.js` | An "Udhaar" bill paid in full at once was saved as udhaar (showed under the Udhaar filter). | Saved as a cash bill. | audit |
+| B-8 | Medium | `stock.js` item form | Saving an item set its stock back to the number shown when the form opened: a **sale synced from another counter meanwhile was undone**; an empty box set stock to 0. | Stock is corrected only when the user changed the number. | audit: 3 checks |
+| B-9 | Medium | `ui.js` scanner | An item whose own barcode looks like a weight label (starts 28 / scale prefix) was read as a weight label → wrong item. | The item's own barcode always wins. | audit |
+| B-10 | Medium | weight labels | PLU with letters or > 5 digits, or a packet > 99.999 kg, printed an **invalid barcode** that no scanner reads. | PLU checked when saving (1–99999); labels refuse with a clear message; weight held at 99999 g. | audit: 4 checks |
+| B-11 | Medium | `ui.js` scanner | Number + Enter + a tap + number within 50 ms joined into one fake "barcode" ("New barcode" window). *Found by the new tests.* | Enter, any other key or a tap ends a code; Shift does not (scanners use it for capital letters). | audit (expense flow) |
+| B-12 | Medium | expenses | **Every** expense was taken out of the galla, also rent / salary paid from the bank → day close showed "short". | Expense "paid from": Galla cash (default) or Bank / UPI; only galla cash lowers the drawer. Report shows both. | audit: rent from bank, tea from galla |
+| B-13 | Medium | sync | A big shop (years of bills) or a restored backup sent everything in **one request** — over the server limit (Node 60 MB, PHP hosting often 8 MB) → sync failed every time. | Up to 1000 records per request, up to 3000 per answer (`max` / `more`) on both servers; old devices still work. | sync: 25 records in 3 parts; 2300 up and down in parts |
+| B-14 | Medium | two windows | The POS opened twice on one PC (two tabs / windows) kept **two copies in memory**: same bill numbers, wrong stock, settings overwritten. | One window at a time: the second one waits ("Use here" moves the POS); the old one stops and never writes again. | audit: 5 checks |
+| B-15 | Medium | email outbox | A failing email was retried **every minute forever** (and used up the server's hourly limit); no way to remove it. | Waits 2, 4, 8 … 60 minutes; Settings → Email lists the outbox with Delete and Send now. Servers count only real send attempts. | audit |
+| B-16 | Medium | `report.js` | Closing the day emailed the report, then the daily automatic email sent it **again**. | One report email per day. | native: daily mail once |
+| B-17 | Medium | PHP `email.php` | No hourly email limit (Node had one); a bare "250" reply line made the PHP mailer hang 30 s. | 30 emails per shop per hour (SQLite); reply reading fixed. | smtp: 31st refused, other shop still sends |
+| B-18 | Low | `smtp.js` | A long Gujarati / Hindi subject became one ~800-character header line (some servers refuse it); a Gujarati sender name hid the address. | Subject folded into short encoded words; only the name is encoded; a new line can never add a header. | smtp: 4 header checks |
+| B-19 | Low | desktop app | Bills and barcode labels went to the **same printer**; silent label printing used the bill paper. | Settings → Printer: **bill printer** and **label printer**; label paper size sent to the printer; labels print silently only on a chosen label printer. | native: 3 checks |
+| B-20 | Low | sync | Two counters without a counter code print the same bill numbers, and nothing said so. | Counter code also in Sync settings; a warning when a bill number appears twice. | sync |
+| B-21 | Low | search | Phone typed in Gujarati digits, or saved with +91 / spaces, was not found (khata, customer picker, items). | Digits normalised everywhere (`normQ`, `digitsOnly`). | audit |
+| B-22 | Low | WhatsApp | Numbers with Gujarati digits or a leading 0 opened WhatsApp without the number. | `waPhone()`: → 91XXXXXXXXXX. | audit: 3 formats |
+| B-23 | Low | day close | Minus note counts and a minus "keep for tomorrow" were accepted. | Treated as 0. | audit |
+| B-24 | Low | report | Custom dates picked the wrong way round showed nothing. | Swapped automatically. | audit |
+| B-25 | Low | settings | Email address not checked → reports waited forever for a wrong address. | Checked before saving. | audit |
+| B-26 | Low | restore / delete all | The open bill (items of the old data) stayed after a restore or "delete all". | Cleared. | code review |
+| B-27 | Low | restore | Restoring another PC's backup took that PC's printer names. | Printer choice stays per PC. | code review |
+| B-28 | Low | `sell.js` | Redrawing the cart while another screen was open crashed. *Found by the new tests.* | Guarded. | audit (no JS errors) |
+| B-29 | Low | `core.js` | Tiny minus amounts showed as "-₹0". | Fixed. | audit |
+| B-30 | Low | item form | "Low stock alert" showed `undefined` for items without that value. | Shows 0. | code review |
+| B-31 | Low | keyboard | Tab could move behind an open dialog. | Tab stays inside the dialog. | audit: 25 Tabs |
+| B-32 | Low | PHP | `email.php` could create the data folder without its "deny web access" file. | Adds it, like `sync.php`. | code review |
+
+## Gaps closed (new in 2.1.0)
+| # | What | Why |
+|---|---|---|
+| G-1 | **Supplier ledger**: tap a supplier → every purchase and payment with running balance; delete a wrong payment (PIN). | Owner could see only totals, not which payment was missing. |
+| G-2 | **Day close history** in Report (any period): expected, counted, difference, kept for tomorrow — per counter. | Short / extra cash over a week was invisible. |
+| G-3 | **Excel**: download / bring back items and customers (CSV that opens in Excel). Matching by barcode / name / phone; empty cell = no change; barcodes and phones kept as text; Excel's broken long numbers (2.9E+12) ignored. Also gives the **udhaar list in Excel**. | Typing 100+ items one by one at setup; accountant wants the udhaar list. |
+| G-4 | **Slow / Bluetooth scanners**: 8–14 digits + Enter with no box selected, or in the search box, are a scan. | Cheap and wireless scanners type too slowly for the fast-scan check. |
+| G-5 | **Expense paid from** galla / bank (B-12). | |
+| G-6 | **Printer choice** in the desktop app (B-19). | |
+| G-7 | **Email outbox** list in Settings (B-15). | |
+| G-8 | **One window** rule (B-14). | |
+
+## Rules checked over random activity (all hold)
+1. bill total = subtotal − discount + round-off · 2. udhaar part = total − paid · 3. paid = cash + UPI + card ·
+4. subtotal = sum of lines · 5. refunds of a bill ≤ the bill · 6. returned quantity ≤ sold quantity ·
+7. stock = independent recount · 8. udhaar = independent recount · 9. cash + UPI + card + udhaar given = total sale ·
+10. no bill number twice.
+
+## Upgrade from v1.0 data (checked)
+A database made by v1.0 (version 1, no day-close store, bills without split payments) opens in v2.1 without the setup wizard,
+in its language, with the day-close store added; bills, udhaar, report totals and the reprinted change are correct.
+
+## Not verified (needs real hardware / accounts)
+- Everything listed under the first audit below (real devices, scanner, printers, scale, real Gmail).
+- The desktop printer choice on real printers (Electron's documented `deviceName` / `pageSize`; tested with a fake bridge).
+- Opening and saving the CSV in real Excel (tested with the format Excel writes, `="…"` text cells as Microsoft documents).
+
+## Known limits (updated)
+- Email reports and Excel column headings are in English (screens and bills are in 3 languages).
+- **Android app: no spoken amounts** — Android's WebView has no speech engine for web pages (works in the browser and desktop app).
+- Node sync server rewrites the shop's JSON file on every sync: fine for a shop; very large multi-year data is better on the PHP (SQLite) server.
+- Two windows on one PC: the second waits (by design). Two *browsers* (Edge and Chrome) are two separate POS data stores.
+- The rest is unchanged (see first audit): data in memory per device, newest edit wins, no encryption at rest, GST-inclusive prices.
+
+## Evidence (last run)
+```
+i18n.check   PASS — 454 words × en / gu / hi
+e2e          PASS — 95 checks
+audit        PASS — 57 checks   (+ 4 extra random runs × 500 steps during the audit)
+native       PASS — 23 checks
+barcode      PASS — 12 checks
+smtp         PASS — 24 checks
+sync (Node)  PASS — 25 checks
+sync (PHP)   PASS — 23 checks
+```
+
+---
+
+# First audit — v2.0.0 (4 Dec 2026)
 
 **Date:** 4 Dec 2026 · **Scope:** everything in the repository — web POS (`app/`), desktop app (`desktop/`), mobile app (`mobile/`),
 Node sync server (`server/`), PHP sync server (`server-php/`), tests, CI workflow, documents.
@@ -89,7 +204,7 @@ PIN could not start with 0, keypad blocked after a checkbox, phone top bar cut o
 - Sync rule is "newest edit wins" per record: if two counters change the same item at the same moment, the later edit stays.
 - Data on the device is not encrypted; the sync password and SMTP password are stored on that device (never in backup files).
   The owner PIN is in backups (so the lock stays after a restore).
-- PHP server: no hourly email limit (Node server has one).
+- PHP server: no hourly email limit (Node server has one). *Fixed in 2.1.0 (B-17).*
 - GST: prices are treated as GST-inclusive; no GSTR returns. Rates must be confirmed with the shop's CA.
 - Expiry alerts are per stock-in entry; there is no batch-wise FIFO tracking yet.
 

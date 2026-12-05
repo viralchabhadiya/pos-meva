@@ -1,6 +1,6 @@
 # PRD — Sukhameva POS
 
-**Version:** 2.0 · **Date:** 4 Dec 2026 · **Status:** Built (v2.0.0) — audited, see AUDIT.md
+**Version:** 2.1 · **Date:** 5 Dec 2026 · **Status:** Built (v2.1.0) — audited twice, see AUDIT.md
 
 ## 1. Problem
 Small dry fruit shops sell most items **loose by weight** (250 g kaju, "₹200 ka badam"), give **udhaar** to known customers,
@@ -47,6 +47,12 @@ on the shop's existing Windows PC, and that answers the owner's daily questions:
 - Day close (galla count), email reports (offline outbox, daily), rate list & bulk rate change, order list, supplier paid-from
 - Apps for Windows / Mac / Linux / Android / iOS; Node and PHP servers
 
+### Added in v2.1 (second audit: "check everything again")
+- Supplier ledger, day-close history, Excel download / import of items and customers (udhaar list to Excel)
+- Expenses paid from galla or bank; bill printer and label printer in the desktop app; slow / Bluetooth scanners
+- Safety: one POS window per PC, returns never above the bill, old bills returned instead of cancelled, Gujarati / Hindi digits in every box,
+  sync in parts for big shops, email retries that slow down
+
 ### Not yet (see ROADMAP)
 Batch-wise FIFO costing, purchase invoices with tax credit, e-invoice / e-way bill, SMS, loyalty points,
 multi-shop dashboards, user accounts per staff member, direct ESC/POS printing without the browser dialog.
@@ -59,7 +65,7 @@ multi-shop dashboards, user accounts per staff member, direct ESC/POS printing w
 5. **Stock in:** Stock → item → Stock in → kg → rate, supplier, paid now, paid from galla / bank, expiry → ✔.
 6. **Packets:** Stock → Kaju 250g Pack → Make packets → 20 → labels print.
 7. **Diwali box:** Stock → New item → items inside (200 g kaju + 200 g badam) + box cost → "Made when sold" → sell like a piece.
-8. **Return:** Bills → bill → Return items → All / quantity → cash back or less udhaar.
+8. **Return:** Bills → bill → Return items → All / quantity (or Return everything) → cash back or less udhaar. Today's wrong bill: Cancel bill.
 9. **Day end:** Report → Today → Close day → count notes → matches / short / extra → cash kept for tomorrow.
 
 ## 7. Success measures

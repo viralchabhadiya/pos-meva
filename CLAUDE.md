@@ -27,12 +27,18 @@ Languages: English (default), Gujarati, Hindi — every visible word goes throug
 10. Before committing run all suites (see docs/TESTING.md); all must end with `RESULT: PASS`. Keep `APP_VERSION` (main.js),
     `CHANGELOG.md`, `sw.js` (file list + cache name) and desktop/mobile `package.json` versions in step.
 11. Tech stack choice (owner said: pick the simplest): plain JS + Electron + Capacitor + Node/PHP. Laravel was dropped.
+12. **Numbers typed by people go through `num()` / `digitsOnly()`** (Gujarati ૧૨૩ and Hindi १२३ digits). Never use `type="number"` inputs
+    (they refuse those digits) — use a text input with `inputmode="decimal"` / `"numeric"`. Search with `normQ()` / `matchQ()`.
+13. Returns can never exceed the bill (`returnLeft`, `refundLeft`); only today's bills can be cancelled. Keep the 10 rules in
+    `tests/audit.test.js` (random bills) passing — they are the money / stock / udhaar equations of the whole POS.
+14. One POS window per PC (`TAB` in main.js). A window that gave way must not write (`DB.write` checks `TAB.lost`).
 
 ## Code map
 `js/core.js` data & all maths · `js/ui.js` shell, dialogs, number pad, PIN, **scanner capture**, keyboard · `js/print.js` bill / labels / lists ·
 `js/sell.js` sell, cart, qty, customer, hold, payment · `js/bills.js` bills, returns, cancel · `js/stock.js` items, stock in/out, packets,
-labels, suppliers, rate & order lists · `js/khata.js` · `js/expense.js` · `js/report.js` report, CSV, email content, day close ·
-`js/settings.js` settings, backup/restore, setup wizard · `js/sync.js` sync, email outbox, daily email · `js/main.js` start-up.
+labels, suppliers & ledger, rate & order lists · `js/khata.js` · `js/excel.js` CSV read, Excel download / import · `js/expense.js` ·
+`js/report.js` report, day-close history, CSV, email content, day close · `js/settings.js` settings, printers, outbox, backup/restore, setup wizard ·
+`js/sync.js` sync in parts, email outbox with back-off, daily email · `js/main.js` start-up, one-window rule.
 Details and data model: docs/TECHNICAL.md.
 
 ## Known limits

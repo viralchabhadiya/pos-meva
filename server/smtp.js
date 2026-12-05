@@ -9,16 +9,39 @@ const crypto = require('crypto');
 
 function b64(s) { return Buffer.from(String(s), 'utf8').toString('base64'); }
 function wrap76(s) { return s.replace(/.{1,76}/g, '$&\r\n').trimEnd(); }
-function encHeader(s) { return /^[\x20-\x7e]*$/.test(s) ? s : '=?UTF-8?B?' + b64(s) + '?='; }
-function addrOnly(s) { const m = String(s).match(/<([^>]+)>/); return (m ? m[1] : String(s)).trim(); }
+const oneLine = s => String(s ?? '').replace(/[\r\n]+/g, ' '); // a header can never start a new header line
+/* header text: plain ASCII as it is; other text (Gujarati, Hindi, ₹) as UTF-8 encoded words of ≤ 39 bytes
+ * (≤ 64 characters each), one per line, so no header line is longer than 78 characters */
+function encHeader(s) {
+  s = oneLine(s);
+  if (/^[\x20-\x7e]*$/.test(s)) return s;
+  const words = []; let cur = '';
+  for (const ch of s) { // whole letters only, never half of one
+    if (cur && Buffer.byteLength(cur + ch, 'utf8') > 39) { words.push(cur); cur = ''; }
+    cur += ch;
+  }
+  if (cur) words.push(cur);
+  return words.map(w => '=?UTF-8?B?' + b64(w) + '?=').join('\r\n ');
+}
+/* file name inside a header parameter: one encoded word, no folding */
+const encParam = s => { s = oneLine(s).replace(/"/g, ''); return /^[\x20-\x7e]*$/.test(s) ? s : '=?UTF-8?B?' + b64(s) + '?='; };
+/* "Shop name <a@b.com>": only the name is encoded, the address stays readable for the mail server */
+function encAddr(s) {
+  s = oneLine(s).trim();
+  const m = s.match(/^(.*?)\s*<([^<>]+)>$/);
+  if (!m) return s;
+  const name = m[1].replace(/"/g, '').trim();
+  return (name ? (/^[\x20-\x7e]*$/.test(name) ? `"${name}" ` : encHeader(name) + '\r\n ') : '') + `<${m[2].trim()}>`;
+}
+function addrOnly(s) { const m = oneLine(s).match(/<([^>]+)>/); return (m ? m[1] : oneLine(s)).trim(); }
 
 function buildMessage(cfg, msg) {
   const from = cfg.from || cfg.user;
-  const to = [].concat(msg.to).join(', ');
+  const to = [].concat(msg.to).map(encAddr).join(', ');
   const id = crypto.randomBytes(12).toString('hex');
   const mix = 'mix_' + id, alt = 'alt_' + id;
   const h = [
-    `From: ${encHeader(from)}`, `To: ${to}`, `Subject: ${encHeader(msg.subject || '')}`, `Date: ${new Date().toUTCString()}`,
+    `From: ${encAddr(from)}`, `To: ${to}`, `Subject: ${encHeader(msg.subject || '')}`, `Date: ${new Date().toUTCString()}`,
     `Message-ID: <${id}@sukhameva-pos>`, 'MIME-Version: 1.0', `Content-Type: multipart/mixed; boundary="${mix}"`
   ];
   const parts = [
@@ -28,8 +51,9 @@ function buildMessage(cfg, msg) {
     `--${alt}--`
   ];
   for (const a of msg.attachments || []) {
-    parts.push(`--${mix}`, `Content-Type: ${a.contentType || 'application/octet-stream'}; name="${encHeader(a.filename)}"`,
-      'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${encHeader(a.filename)}"`, '',
+    const type = /^[\w.+-]+\/[\w.+-]+$/.test(a.contentType || '') ? a.contentType : 'application/octet-stream';
+    parts.push(`--${mix}`, `Content-Type: ${type}; name="${encParam(a.filename)}"`,
+      'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${encParam(a.filename)}"`, '',
       wrap76(Buffer.from(a.content || '', 'utf8').toString('base64')));
   }
   parts.push(`--${mix}--`, '');

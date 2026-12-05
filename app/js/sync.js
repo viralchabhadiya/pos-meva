@@ -18,30 +18,38 @@ function scheduleSync() {
   clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(true), 4000);
 }
 const apiUrl = (what) => { const base = CFG.sync.url.replace(/\/+$/, ''); return /\.php$/i.test(base) ? base.replace(/[^/]+\.php$/i, what + '.php') : base + '/api/' + what; };
+/* two counters without their own device code print the same bill numbers: count such numbers */
+const dupBills = () => { const seen = new Set(); let n = 0; for (const s of DB.all('sales')) { if (seen.has(s.no)) n++; else seen.add(s.no); } return n; };
+/* sent in parts: a big shop (years of bills, or after a restore) never makes one huge request */
+const SYNC_SIZE = { batch: 1000, page: 3000 }; // records sent / received per request
 async function syncNow(silent) {
   const y = CFG.sync || {};
   if (!y.url || !y.shop) { if (!silent) { toast(t('sync_setup')); S.set = 'sync'; go('settings'); } return; }
   if (syncing) return;
   syncing = true; updateSyncStatus();
   try {
-    const changes = [];
-    for (const c of COLS) for (const r of DB.raw(c)) if (r._d) { const x = { ...r }; delete x._d; changes.push({ c, r: x }); }
-    const res = await fetch(apiUrl('sync'), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ shop: y.shop, key: y.key, since: DB.getKV('syncRev', 0), changes })
-    });
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok || !j.ok) throw new Error(j.error || ('HTTP ' + res.status));
-    for (const { c, r } of changes) { const cur = DB.get(c, r.id); if (cur && cur._d && cur.updatedAt === r.updatedAt) { cur._d = 0; DB.write(c, cur); } }
     let n = 0;
-    for (const { c, r } of j.changes || []) {
-      if (!COLS.includes(c) || !r || !r.id) continue;
-      const cur = DB.get(c, r.id);
-      if (!cur || !cur._d || num(r.updatedAt) >= num(cur.updatedAt)) { r._d = 0; DB.put(c, r, true); n++; }
+    for (let round = 0; round < 1000; round++) {
+      const changes = [];
+      pick: for (const c of COLS) for (const r of DB.raw(c)) if (r._d) { const x = { ...r }; delete x._d; changes.push({ c, r: x }); if (changes.length >= SYNC_SIZE.batch) break pick; }
+      const res = await fetch(apiUrl('sync'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ shop: y.shop, key: y.key, since: DB.getKV('syncRev', 0), changes, max: SYNC_SIZE.page })
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.ok) throw new Error(j.error || ('HTTP ' + res.status));
+      for (const { c, r } of changes) { const cur = DB.get(c, r.id); if (cur && cur._d && cur.updatedAt === r.updatedAt) { cur._d = 0; DB.write(c, cur); } }
+      for (const { c, r } of j.changes || []) {
+        if (!COLS.includes(c) || !r || !r.id) continue;
+        const cur = DB.get(c, r.id);
+        if (!cur || !cur._d || num(r.updatedAt) >= num(cur.updatedAt)) { r._d = 0; DB.put(c, r, true); n++; }
+      }
+      DB.setKV('syncRev', j.rev || 0);
+      if (!j.more && changes.length < SYNC_SIZE.batch) break; // all sent and all received
     }
-    DB.setKV('syncRev', j.rev || 0); DB.setKV('lastSync', Date.now());
+    DB.setKV('lastSync', Date.now());
     syncErr = false;
-    if (!silent) toast(t('synced') + (n ? ' (+' + n + ')' : ''), 'ok');
+    if (!silent) { if (n && dupBills()) toast(t('dup_bills'), 'err'); else toast(t('synced') + (n ? ' (+' + n + ')' : ''), 'ok'); }
     if (n && !modalOpen()) render();
   } catch (e) {
     syncErr = true; console.warn('sync failed', e);
@@ -93,12 +101,14 @@ async function processOutbox(loud) {
   mailing = true;
   try {
     for (const item of box.slice()) {
+      if (!loud && item.next && Date.now() < item.next) continue; // failed before: wait a little longer each time
       try {
         await sendMail(item.msg);
         DB.setKV('outbox', outbox().filter(x => x.id !== item.id));
         if (loud) toast(t('mail_sent') + ' · ' + item.msg.to, 'ok');
       } catch (e) {
-        const b = outbox(), x = b.find(y => y.id === item.id); if (x) { x.tries++; x.err = String(e.message || e); DB.setKV('outbox', b); }
+        const b = outbox(), x = b.find(y => y.id === item.id);
+        if (x) { x.tries = (x.tries || 0) + 1; x.err = String(e.message || e).slice(0, 200); x.next = Date.now() + Math.min(60, 2 ** Math.min(x.tries, 6)) * 60000; DB.setKV('outbox', b); }
         if (loud) toast(t('mail_fail') + ': ' + (e.message || e), 'err');
       }
     }

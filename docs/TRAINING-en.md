@@ -47,7 +47,8 @@ If the power goes or the PC is closed, the open bill comes back by itself.
 
 ### 6. Return items / cancel a bill
 **Bills** → tap the bill → **Return items** (type how much came back, or **All**) → cash back or reduce udhaar → **Save return**.
-Whole bill wrong? **Cancel bill** (owner PIN). Stock comes back in both cases.
+Whole bill wrong? **Cancel bill** (owner PIN) — only for **today's** bills. An older bill: **Return items → Return everything**
+(the money goes back today). Stock comes back in all cases.
 
 ### 7. Udhaar money comes back
 **Khata** → **Money received** next to the customer → amount → cash / UPI → ✔.
@@ -65,6 +66,7 @@ Packed loose stock by hand? Item → **Print labels** → weight in each packet 
 
 ### 11. Expenses
 **Expense** → tap a box (rent, salary, light, tea…) → amount → ✔.
+Paid from the bank or by UPI (rent, salary)? First tap **Bank / UPI** — then the cash expected in the galla stays right.
 
 ### 12. Day end — close the galla
 **Report** → **Today**: total sale, profit, cash in drawer.
@@ -81,6 +83,12 @@ Packed loose stock by hand? Item → **Print labels** → weight in each packet 
 - **Wholesale customer:** customer type = Wholesale, and set wholesale prices on items.
 - **Email report:** Settings → Email reports → address → "Send the day report every day".
 - **Owner PIN:** Settings → Owner lock. Tap 🔓 at the top to lock again.
+- **Many items at once:** Stock → **Excel** → **Download for Excel** → change prices or add rows in Excel → Save As "CSV UTF-8" →
+  Stock → Excel → **Bring back from Excel**. Khata → Excel does the same for customers (and gives the udhaar list).
+- **Supplier account:** Stock → Suppliers → tap the supplier → every purchase and payment, what is still to pay.
+- **Galla history:** Report → Last 7 days → "Day close (galla count)" at the bottom: short / extra cash of every day.
+- **Two printers (desktop app):** Settings → Printer & Bill → **Bill printer** and **Label printer**.
+- Open the POS only once. A second window says "already open" — use the first one.
 
 ## Remember
 - Always open the POS from the Desktop icon. Never clear the browser's history / cookies.

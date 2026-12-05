@@ -19,8 +19,10 @@ RENDER.sell = function () {
   s.addEventListener('input', () => { S.q = s.value; renderTiles(); });
   s.addEventListener('keydown', e => {
     if (e.key !== 'Enter') return;
-    const v = s.value.trim(); if (!v) return;
-    const byCode = DB.all('products').find(p => p.barcode && p.barcode === v);
+    const raw = s.value.trim(), v = asciiDigits(raw); if (!v) return;
+    const byCode = DB.all('products').find(p => p.barcode && (p.barcode === raw || p.barcode === v));
+    // a long number typed (or a slow scanner) = barcode / weight label: handled like a scan
+    if (!byCode && /^\d{8,14}$/.test(v)) { S.q = ''; s.value = ''; renderTiles(); return onScan(v); }
     const list = filteredProducts();
     const p = byCode || (list.length === 1 ? list[0] : null);
     if (!p) return;
@@ -30,13 +32,14 @@ RENDER.sell = function () {
   focusSearch();
 };
 function filteredProducts() {
-  const q = S.q.trim().toLowerCase();
+  const q = normQ(S.q);
   return DB.all('products').filter(p => p.active !== false)
     .filter(p => S.cat === 'all' || (p.cat || 'other') === S.cat)
-    .filter(p => !q || [p.name.en, p.name.gu, p.name.hi, p.barcode, p.plu].some(x => x && String(x).toLowerCase().includes(q)))
+    .filter(p => matchQ(q, p.name.en, p.name.gu, p.name.hi, p.barcode, p.plu))
     .sort((a, b) => (a.sort ?? 999) - (b.sort ?? 999) || pname(a).localeCompare(pname(b)));
 }
 function renderTiles() {
+  if (!$('#tiles')) return; // another screen is open
   const sm = stockMap(), list = filteredProducts();
   $('#tiles').innerHTML = list.length ? list.map(p => {
     const st = sm[p.id] || 0, low = isLow(p, st);
@@ -61,6 +64,7 @@ function renderCart() {
   DB.setKV('cart', { cart: S.cart, cust: S.cust, disc: S.disc, discPct: S.discPct }); // survives power cut / closing the app
   const mb = $('#mobbar');
   if (mb) { const T0 = cartTotals(); mb.innerHTML = `${ic('shopping-cart')}<span class="grow">${S.cart.length} ${t('items')}</span><b class="num">${money(T0.total)}</b><span class="badge info">${t('view_bill')}</span>`; mb.classList.toggle('hidden', !S.cart.length); }
+  if (!$('#cart')) return; // another screen is open: the bill is saved above, shown when Sell opens
   const T = cartTotals(), c = S.cust && DB.get('customers', S.cust);
   const bal = c ? balances()[c.id] || 0 : 0;
   const held = heldBills().length;
@@ -222,8 +226,8 @@ function pickCust(after) {
     foot: `${S.cust ? `<button class="btn lg" data-act="setCust" data-id="">${ic('user')}${t('walkin')}</button>` : ''}${btnCancel()}`
   }), 'mid');
   const draw = () => {
-    const q = ($('#cq').value || '').toLowerCase().trim(), b = balances();
-    const list = DB.all('customers').filter(c => !q || c.name.toLowerCase().includes(q) || (c.phone || '').includes(q))
+    const q = normQ($('#cq').value), qd = digitsOnly(q), b = balances();
+    const list = DB.all('customers').filter(c => matchQ(q, c.name) || (qd.length >= 3 && digitsOnly(c.phone).includes(qd)))
       .sort((a, c) => a.name.localeCompare(c.name)).slice(0, 80);
     $('#clist').innerHTML = list.map(c => `<button class="pitem" data-act="setCust" data-id="${esc(c.id)}">
       <span class="avatar ${c.type === 'wholesale' ? 'ws' : ''}">${esc(c.name.slice(0, 1).toUpperCase())}</span>
@@ -242,6 +246,9 @@ function setCust(id) {
   renderCart(); if ($('#tiles')) renderTiles();
   if (AFTER_CUST && S.cust) { const f = AFTER_CUST; AFTER_CUST = null; f(); }
 }
+
+/* empty the open bill (after restore / delete all: its items and customer belong to the old data) */
+function clearSell() { S.cart = []; S.cust = ''; S.disc = 0; S.discPct = false; PAY = null; }
 
 /* ---------- hold / resume ---------- */
 function holdBill(silent) {
@@ -370,7 +377,8 @@ function finishSale(mode, st) {
   const pays = { cash: r2(st.pays.cash || 0), upi: r2(st.pays.upi || 0), card: r2(st.pays.card || 0) };
   const paid = r2(pays.cash + pays.upi + pays.card);
   const used = ['cash', 'upi', 'card'].filter(k => pays[k] > 0);
-  const m = st.credit > 0 ? 'credit' : mode === 'split' && used.length === 1 ? used[0] : mode;
+  // the bill's mode tells how it was really paid: "udhaar" fully paid now = cash; split with one method = that method
+  const m = st.credit > 0 ? 'credit' : mode === 'split' || mode === 'credit' ? (used.length > 1 ? 'split' : used[0] || 'cash') : mode;
   const cust = S.cust && DB.get('customers', S.cust);
   const balBefore = cust ? balances()[cust.id] || 0 : 0;
   const sale = {
@@ -416,7 +424,7 @@ Object.assign(ACT, {
   delLine: el => { S.cart.splice(+el.dataset.i, 1); renderCart(); },
   lineInc: el => { const l = S.cart[+el.dataset.i]; if (l) { l.q = r3(l.q + 1); l.a = r2(l.q * l.r); renderCart(); } },
   lineDec: el => { const i = +el.dataset.i, l = S.cart[i]; if (!l) return; if (l.q <= 1) S.cart.splice(i, 1); else { l.q = r3(l.q - 1); l.a = r2(l.q * l.r); } renderCart(); },
-  clearCart: () => { if (S.cart.length) confirmBox(t('clear_confirm'), () => { S.cart = []; S.cust = ''; S.disc = 0; renderCart(); }); },
+  clearCart: () => { if (S.cart.length) confirmBox(t('clear_confirm'), () => { S.cart = []; S.cust = ''; S.disc = 0; S.discPct = false; renderCart(); if ($('#tiles')) renderTiles(); }); },
   holdBill: () => { if (!holdBill()) toast(t('cart_empty'), 'err'); },
   heldList: () => heldList(),
   resumeHeld: el => resumeHeld(el.dataset.id),

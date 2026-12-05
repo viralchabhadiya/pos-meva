@@ -25,6 +25,8 @@ RENDER.settings = function () {
       ${fld(t('bill_lang'), `<select id="sBillLang">${[['en', 'English'], ['gu', 'ગુજરાતી'], ['hi', 'हिन्दी'], ['ui', t('same_as_screen')]].map(([v, l]) => `<option value="${v}" ${CFG.billLang === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
       ${chk('sAuto', CFG.autoPrint, t('auto_print'))}
       ${NATIVE.desktop ? chk('sSilent', CFG.silentPrint, t('silent_print')) : ''}
+      ${NATIVE.desktop && window.posDesktop.printers ? [['bill_printer', 'sPrnBill', CFG.printer.bill], ['label_printer', 'sPrnLabel', CFG.printer.label]].map(([l, id, cur]) =>
+        fld(t(l), `<select id="${id}"><option value="">${t('default_printer')}</option>${cur ? `<option value="${esc(cur)}" selected>${esc(cur)}</option>` : ''}</select>`)).join('') : ''}
       ${chk('sGst', CFG.gstOn, t('gst_on_bill'))}${chk('sQr', CFG.printQr, t('qr_on_bill'))}
       ${fld(t('label_size'), `<select id="sLabel">${Object.keys(LABEL_SIZES).map(k => `<option ${CFG.label.size === k ? 'selected' : ''}>${k}</option>`).join('')}</select>`)}
       ${chk('sLabelShop', CFG.label.showShop, t('label_shop'))}</div>
@@ -48,7 +50,7 @@ RENDER.settings = function () {
       ${fld(t('mail_time'), `<input id="mTime" type="time" value="${esc(m.time)}" style="width:100%">`)}</div>
       ${NATIVE.desktop ? `<h3 style="margin:22px 0 10px">${t('smtp')}</h3><p class="muted">${t('smtp_help')}</p><div class="form">
         ${fld(t('smtp_host'), `<input id="mHost" value="${esc(m.smtp.host)}" placeholder="smtp.gmail.com">`)}
-        ${fld(t('smtp_port'), `<input id="mPort" type="number" value="${esc(m.smtp.port)}">`)}
+        ${fld(t('smtp_port'), `<input id="mPort" inputmode="numeric" autocomplete="off" value="${esc(m.smtp.port)}">`)}
         ${fld(t('smtp_secure'), `<select id="mSec">${[['ssl', 'SSL (465)'], ['starttls', 'STARTTLS (587)'], ['none', t('none')]].map(([v, l]) => `<option value="${v}" ${m.smtp.secure === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
         ${fld(t('smtp_user'), `<input id="mUser" value="${esc(m.smtp.user)}" autocomplete="off">`)}
         ${fld(t('smtp_pass'), `<input id="mPass" type="password" value="${esc(m.smtp.pass)}" autocomplete="off">`, 0, t('app_password'))}
@@ -56,7 +58,11 @@ RENDER.settings = function () {
       : `<div class="notice" style="margin-top:14px">${ic('info')}<div>${t('mail_route_help')}</div></div>`}
       <div class="row" style="margin-top:16px"><button class="btn" data-act="mailTest">${ic('send')}${t('send_test')}</button>
         <span class="muted">${t('outbox')}: <b id="outboxN">${outbox().length}</b></span><span class="grow"></span>
-        <button class="btn primary lg" data-act="saveSettings">${ic('check')}${t('save_settings')}</button></div>`,
+        <button class="btn primary lg" data-act="saveSettings">${ic('check')}${t('save_settings')}</button></div>
+      ${outbox().length ? `<h3 style="margin:22px 0 10px">${t('outbox')}</h3><div class="table-wrap"><table><tbody>${outbox().map(x => `<tr>
+        <td class="num">${fmtDate(x.at)} ${fmtTime(x.at)}</td><td>${esc(x.msg.subject || '')}<br><small class="muted">${esc(x.msg.to || '')}${x.err ? ' · ' + esc(x.err) : ''}</small></td>
+        <td class="n">${x.tries ? x.tries + '×' : ''}</td><td class="n"><button class="btn sm icon ghost" data-act="delMail" data-id="${x.id}" aria-label="${t('delete')}">${ic('trash-2', 'ic-sm')}</button></td></tr>`).join('')}
+        </tbody></table></div><div class="row" style="margin-top:10px"><button class="btn" data-act="sendOutbox">${ic('send')}${t('send_now')}</button></div>` : ''}`,
     voice: () => `<div class="form">${chk('sVoice', CFG.voice, t('voice_on'), t('voice_help'))}${chk('sSound', CFG.sound !== false, t('sound_on'))}</div>
       <div class="row" style="margin-top:16px"><button class="btn" data-act="testVoice">${ic('volume-2')}${t('test_voice')}</button><span class="grow"></span>
       <button class="btn primary lg" data-act="saveSettings">${ic('check')}${t('save_settings')}</button></div>`,
@@ -67,9 +73,11 @@ RENDER.settings = function () {
       <div class="kpis">${kpi('clock', t('last_backup'), lastB ? fmtDate(lastB) : t('never'), lastB && Date.now() - lastB < 7 * 864e5 ? 'ok' : 'warn')}</div>
       <div class="row"><button class="btn primary lg" data-act="backup">${ic('download')}${t('backup_now')}</button>
         <label class="btn lg">${ic('upload')}${t('restore')}<input type="file" id="restoreFile" accept=".json,application/json" style="display:none"></label></div>`,
-    sync: () => `<p class="muted" style="margin-top:0">${t('sync_help')}</p><div class="form">
+    sync: () => `<p class="muted" style="margin-top:0">${t('sync_help')}</p>
+      ${dupBills() ? `<div class="banner">${ic('triangle-alert')}<span class="grow">${t('dup_bills')}</span></div>` : ''}<div class="form">
       ${fld(t('server_url'), `<input id="yUrl" value="${esc(y.url || '')}" placeholder="http://192.168.1.10:8080">`, 1)}
       ${fld(t('shop_id'), `<input id="yShop" value="${esc(y.shop || '')}" placeholder="myshop">`)}${fld(t('password'), `<input id="yKey" type="password" value="${esc(y.key || '')}">`)}
+      ${fld(t('device_code'), `<input id="yDev" maxlength="4" value="${esc(CFG.dev)}" placeholder="A">`, 0, t('device_help'))}
       ${chk('yAuto', y.auto !== false, t('auto_sync'))}</div>
       <div class="kpis" style="margin-top:14px">${kpi('refresh-cw', t('last_sync'), last ? fmtTime(last) + ' · ' + fmtDate(last) : t('never'), last ? 'ok' : '')}${kpi('cloud', t('pending'), dirtyCount(), dirtyCount() ? 'warn' : 'ok')}</div>
       <div class="row"><button class="btn primary lg" data-act="saveSync">${ic('check')}${t('save')}</button><button class="btn lg" data-act="syncNow">${ic('refresh-cw')}${t('sync_now')}</button></div>`,
@@ -83,23 +91,43 @@ RENDER.settings = function () {
   };
   $('#setBody').innerHTML = (body[S.set] || body.shop)();
   const rf = $('#restoreFile'); if (rf) rf.addEventListener('change', e => { const f = e.target.files[0]; if (f) restore(f); });
+  if ($('#sPrnBill')) fillPrinters();
 };
+/* desktop app: pick the bill printer and the label printer (a shop often has both) */
+async function fillPrinters() {
+  let list = [];
+  try { list = await window.posDesktop.printers(); } catch (e) { /* no printers: default only */ }
+  const P = CFG.printer || {};
+  for (const [id, cur] of [['#sPrnBill', P.bill], ['#sPrnLabel', P.label]]) {
+    const sel = $(id); if (!sel) continue;
+    const names = list.map(x => x.name);
+    if (cur && !names.includes(cur)) names.push(cur); // chosen printer not connected now: keep it
+    sel.innerHTML = `<option value="">${t('default_printer')}</option>` + names.map(n => `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  }
+}
+/* device code for sync: every counter needs its own, or two counters print the same bill numbers (seen by dupBills) */
+const cleanDev = x => asciiDigits(x).trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
 function saveSettings() {
   const v = id => { const el = $('#' + id); return el ? (el.type === 'checkbox' ? el.checked : el.value) : undefined; };
   const set = (obj, key, id, fn) => { const x = v(id); if (x !== undefined) obj[key] = fn ? fn(x) : x; };
+  const mTo = v('mTo'); // check first: nothing is saved when the email address is wrong
+  if (mTo !== undefined && mTo.trim() && !validEmail(mTo)) { toast(t('bad_email'), 'err'); $('#mTo').focus(); return false; }
   set(CFG, 'shop', 'sShop', x => x.trim() || 'My Shop'); set(CFG, 'phone', 'sPhone', x => x.trim()); set(CFG, 'addr', 'sAddr', x => x.trim());
   set(CFG, 'gstin', 'sGstin', x => x.trim().toUpperCase()); set(CFG, 'upi', 'sUpi', x => x.trim()); set(CFG, 'footer', 'sFooter', x => x.trim());
   set(CFG, 'paper', 'sPaper'); set(CFG, 'billLang', 'sBillLang'); set(CFG, 'autoPrint', 'sAuto'); set(CFG, 'silentPrint', 'sSilent');
   set(CFG, 'gstOn', 'sGst'); set(CFG, 'printQr', 'sQr'); set(CFG.label, 'size', 'sLabel'); set(CFG.label, 'showShop', 'sLabelShop');
-  set(CFG.scaleLabel, 'on', 'slOn'); set(CFG.scaleLabel, 'prefix', 'slPrefix', x => x.replace(/\D/g, '') || '20'); set(CFG.scaleLabel, 'plu', 'slPlu', Number);
+  set(CFG.scaleLabel, 'on', 'slOn'); set(CFG.scaleLabel, 'prefix', 'slPrefix', x => digitsOnly(x).slice(0, 3) || '20'); set(CFG.scaleLabel, 'plu', 'slPlu', Number);
   set(CFG.scaleLabel, 'value', 'slVal'); set(CFG, 'scale', 'sScale'); set(CFG, 'baud', 'sBaud', Number);
   set(CFG.mail, 'to', 'mTo', x => x.trim()); set(CFG.mail, 'auto', 'mAuto'); set(CFG.mail, 'time', 'mTime', x => x || '21:00');
-  set(CFG.mail.smtp, 'host', 'mHost', x => x.trim()); set(CFG.mail.smtp, 'port', 'mPort', Number); set(CFG.mail.smtp, 'secure', 'mSec');
+  set(CFG.mail.smtp, 'host', 'mHost', x => x.trim()); set(CFG.mail.smtp, 'port', 'mPort', x => Math.round(num(x)) || 0); set(CFG.mail.smtp, 'secure', 'mSec');
   set(CFG.mail.smtp, 'user', 'mUser', x => x.trim()); set(CFG.mail.smtp, 'pass', 'mPass'); set(CFG.mail.smtp, 'from', 'mFrom', x => x.trim());
   set(CFG, 'voice', 'sVoice'); set(CFG, 'sound', 'sSound');
-  set(CFG, 'pin', 'sPin', x => x.replace(/\D/g, '')); set(CFG, 'dev', 'sDev', x => x.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''));
+  CFG.printer = CFG.printer || {}; set(CFG.printer, 'bill', 'sPrnBill'); set(CFG.printer, 'label', 'sPrnLabel');
+  // PIN typed with a Gujarati / Hindi keyboard (૧૨૩૪ / १२३४) is the same PIN as 1234
+  set(CFG, 'pin', 'sPin', x => digitsOnly(x)); set(CFG, 'dev', 'sDev', cleanDev);
   saveCfg(); if (CFG.pin) UNLOCKED = true;
   toast(t('saved'), 'ok'); render();
+  return true;
 }
 
 /* ---------- backup / restore ---------- */
@@ -121,10 +149,11 @@ function restore(file) {
       await DB.clearAll();
       for (const c of COLS) { DB.mem[c] = new Map(); for (const r of j.data[c] || []) { r._d = 1; DB.mem[c].set(r.id, r); DB.write(c, r); } }
       DB.ver++;
-      const keepSync = CFG.sync, keepMail = CFG.mail.smtp.pass;
+      const keepSync = CFG.sync, keepMail = CFG.mail.smtp.pass, keepPrn = CFG.printer; // this PC's own settings stay
       DB.kv = {}; DB.setKV('settings', Object.assign({}, j.settings || {}));
-      loadCfg(); CFG.sync = keepSync; if (!CFG.mail.smtp.pass) CFG.mail.smtp.pass = keepMail; saveCfg();
+      loadCfg(); CFG.sync = keepSync; CFG.printer = keepPrn; if (!CFG.mail.smtp.pass) CFG.mail.smtp.pass = keepMail; saveCfg();
       DB.setKV('seeded', 1); DB.setKV('setupDone', 1); DB.setKV('syncRev', 0);
+      clearSell(); // the open bill belonged to the old data
       toast(t('restored'), 'ok'); render();
     }, true, t('restore'));
   };
@@ -188,10 +217,11 @@ Object.assign(ACT, {
   testVoice: () => { const keep = CFG.voice; CFG.voice = true; speak(t('say_total', { amt: '450' })); CFG.voice = keep; },
   saveSync: () => {
     CFG.sync = { url: $('#yUrl').value.trim().replace(/\/+$/, ''), shop: $('#yShop').value.trim().toLowerCase(), key: $('#yKey').value, auto: $('#yAuto').checked };
+    if ($('#yDev')) CFG.dev = cleanDev($('#yDev').value);
     saveCfg(); toast(t('saved'), 'ok'); syncNow();
   },
   mailTest: () => {
-    saveSettings();
+    if (!saveSettings()) return;
     if (!CFG.mail.to) return toast(t('mail_setup'), 'err');
     queueMail({ to: CFG.mail.to, subject: `${CFG.shop} — test email`, text: 'Sukhameva POS test email. Reports will come like this.', html: `<p>Sukhameva POS test email.</p><p><b>${esc(CFG.shop)}</b></p>`, attachments: [] });
   },
@@ -199,8 +229,10 @@ Object.assign(ACT, {
   wipe: () => needPin(() => confirmBox(t('wipe_confirm'), () => confirmBox(t('wipe_confirm2'), async () => {
     await DB.clearAll(); for (const c of COLS) DB.mem[c] = new Map(); DB.kv = {}; DB.ver++;
     const lang = LANG; loadCfg(); CFG.lang = lang; saveCfg(); DB.setKV('seeded', 1); DB.setKV('setupDone', 1);
-    S.cart = []; toast(t('deleted')); render();
+    clearSell(); toast(t('deleted')); render();
   }, true, t('delete_all')), true, t('delete_all'))),
+  delMail: el => { DB.setKV('outbox', outbox().filter(x => x.id !== el.dataset.id)); RENDER.settings(); },
+  sendOutbox: () => { if (!mailRoute()) return toast(t('no_mail_route'), 'err'); processOutbox(true).then(() => { if (S.screen === 'settings' && !modalOpen()) RENDER.settings(); }); },
   startWizard: () => startWizard(),
   wizLang: el => { W.lang = el.dataset.l; LANG = W.lang; CFG.lang = LANG; document.documentElement.lang = LANG; renderShell(); drawWizard(); },
   wizPaper: el => { wizRead(); W.paper = el.dataset.p; drawWizard(); },

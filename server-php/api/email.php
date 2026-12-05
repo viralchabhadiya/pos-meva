@@ -21,12 +21,28 @@ foreach (['host', 'port', 'secure', 'user', 'pass', 'from'] as $k) { $e = getenv
 
 $body = json_decode((string) file_get_contents('php://input', false, null, 0, 5 * 1024 * 1024), true);
 if (!is_array($body)) out(400, ['ok' => false, 'error' => 'Bad request']);
-if (!preg_match('/^[a-z0-9_-]{1,40}$/', strtolower(trim((string) ($body['shop'] ?? ''))))) out(400, ['ok' => false, 'error' => 'Bad shop ID']);
+$shop = strtolower(trim((string) ($body['shop'] ?? '')));
+if (!preg_match('/^[a-z0-9_-]{1,40}$/', $shop)) out(400, ['ok' => false, 'error' => 'Bad shop ID']);
 if (!hash_equals(hash('sha256', $password), hash('sha256', (string) ($body['key'] ?? '')))) { sleep(1); out(401, ['ok' => false, 'error' => 'Wrong password']); }
 
 $m = is_array($body['msg'] ?? null) ? $body['msg'] : [];
 $to = trim((string) ($m['to'] ?? ''));
 if (!filter_var($to, FILTER_VALIDATE_EMAIL)) out(400, ['ok' => false, 'error' => 'Bad email address']);
+
+// at most 30 emails an hour per shop, so the server can never be used to send spam (same rule as server.js)
+$dir = rtrim((string) (getenv('DATA_DIR') ?: ($conf['data_dir'] ?? (__DIR__ . '/../data'))), '/');
+try {
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    if (!file_exists("$dir/.htaccess")) @file_put_contents("$dir/.htaccess", "Require all denied\nDeny from all\n");
+    $db = new PDO('sqlite:' . $dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $db->exec('PRAGMA busy_timeout = 10000');
+    $db->exec('CREATE TABLE IF NOT EXISTS mails (shop TEXT NOT NULL, t INTEGER NOT NULL)');
+    $db->prepare('DELETE FROM mails WHERE t < ?')->execute([time() - 3600]);
+    $q = $db->prepare('SELECT COUNT(*) FROM mails WHERE shop = ?'); $q->execute([$shop]); $sentThisHour = (int) $q->fetchColumn(); $q->closeCursor();
+    if ($sentThisHour >= 30) out(429, ['ok' => false, 'error' => 'Too many emails this hour']);
+    $db->prepare('INSERT INTO mails (shop, t) VALUES (?, ?)')->execute([$shop, time()]);
+    $q = $db = null;
+} catch (PDOException $e) { /* no database here: the email still goes */ }
 $subject = mb_substr((string) ($m['subject'] ?? 'Report'), 0, 200);
 $atts = [];
 foreach (array_slice(is_array($m['attachments'] ?? null) ? $m['attachments'] : [], 0, 5) as $a) {
@@ -57,7 +73,8 @@ function smtp_send(array $s, string $from, string $to, string $data): void {
     $fp = @stream_socket_client(($secure === 'ssl' ? 'ssl://' : 'tcp://') . $s['host'] . ':' . $port, $en, $es, 20, STREAM_CLIENT_CONNECT, $ctx);
     if (!$fp) throw new RuntimeException("connect failed: $es");
     stream_set_timeout($fp, 30);
-    $read = function () use ($fp): array { $txt = ''; while (($l = fgets($fp, 2048)) !== false) { $txt .= $l; if (preg_match('/^\d{3} /', $l)) break; } return [(int) substr($l ?: '000', 0, 3), $txt]; };
+    // a reply ends with "250 text" or a bare "250" line ("250-" lines continue)
+    $read = function () use ($fp): array { $txt = ''; $l = ''; while (($l = fgets($fp, 2048)) !== false) { $txt .= $l; if (preg_match('/^\d{3}(?:[ \r\n]|$)/', $l)) break; } return [(int) substr($l ?: '000', 0, 3), $txt]; };
     $cmd = function (?string $c, array $ok) use ($fp, $read): string { if ($c !== null) fwrite($fp, $c . "\r\n"); [$code, $txt] = $read(); if (!in_array($code, $ok, true)) throw new RuntimeException("SMTP $code " . trim($txt)); return $txt; };
     $cmd(null, [220]);
     $host = gethostname() ?: 'localhost';

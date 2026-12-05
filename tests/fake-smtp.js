@@ -58,11 +58,13 @@ function startFakeSmtp(port, mode, user, pass) {
 }
 /* decode a received message: subject, text, attachment names */
 function decodeMail(raw) {
-  const subj = (raw.match(/^Subject: (.*)$/m) || [])[1] || '';
-  const subject = subj.replace(/=\?UTF-8\?B\?([^?]+)\?=/g, (m, b) => Buffer.from(b, 'base64').toString('utf8'));
+  const head = raw.split(/\r?\n\r?\n/)[0].replace(/\r?\n[ \t]+/g, ' '); // headers, folded lines joined (RFC 5322)
+  const word = s => s.replace(/\?=\s+=\?/g, '?==?').replace(/=\?UTF-8\?B\?([^?]+)\?=/g, (m, b) => Buffer.from(b, 'base64').toString('utf8'));
+  const subject = word((head.match(/^Subject: (.*)$/m) || [])[1] || '');
+  const from = word((head.match(/^From: (.*)$/m) || [])[1] || '');
   const parts = raw.split(/\r\n--[^\r\n]+\r\n/);
   const texts = parts.filter(p => /Content-Type: text\/plain/.test(p)).map(p => Buffer.from(p.split('\r\n\r\n')[1].replace(/\s+/g, ''), 'base64').toString('utf8'));
   const files = [...raw.matchAll(/filename="([^"]+)"/g)].map(m => m[1]);
-  return { subject, text: texts[0] || '', files };
+  return { subject, from, head, text: texts[0] || '', files };
 }
 module.exports = { startFakeSmtp, decodeMail };

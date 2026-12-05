@@ -197,22 +197,33 @@ function focusSearch() {
  * A scanner types very fast (a few ms per key) and ends with Enter/Tab. People type slower.
  * Works on every screen, even when no box is selected. */
 const SCAN = { buf: '', first: 0, last: 0, snap: null, input: null, inputStart: 0 };
+/* slow (e.g. Bluetooth) scanners type too slowly for the check above: when no box is selected,
+ * 8 to 14 digits followed by Enter are still taken as a scan */
+const SLOW = { buf: '', last: 0 };
 /* the digit a key stands for, even when Windows is set to a Gujarati / Hindi keyboard (which types ૧૨૩ / १२३) */
 const keyChar = e => { const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code || ''); return m ? m[1] : e.key; };
 document.addEventListener('keydown', e => {
   const now = performance.now();
+  const free = !modalOpen() && !(e.target && e.target.matches && e.target.matches('input,textarea,select,[contenteditable]'));
   if (e.key && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
-    if (now - SCAN.last > 50) { // a new burst starts
+    if (!SCAN.buf || now - SCAN.last > 50) { // a new burst starts
       SCAN.buf = ''; SCAN.first = now; SCAN.snap = NP ? NP.val : null;
       SCAN.input = e.target.matches && e.target.matches('input,textarea') ? e.target : null;
       SCAN.inputStart = SCAN.input ? (SCAN.input.value || '').length : 0;
     }
     SCAN.buf += keyChar(e); SCAN.last = now;
+    if (free) { SLOW.buf = (now - SLOW.last > 400 ? '' : SLOW.buf) + keyChar(e); SLOW.last = now; }
     return;
+  }
+  if (e.key === 'Enter' && free && now - SLOW.last < 400 && /^\d{8,14}$/.test(SLOW.buf) &&
+      !(SCAN.buf.length >= 6 && (SCAN.last - SCAN.first) / Math.max(1, SCAN.buf.length - 1) < 35)) {
+    const code = SLOW.buf; SLOW.buf = ''; SCAN.buf = '';
+    e.preventDefault(); e.stopImmediatePropagation();
+    return onScan(code);
   }
   if ((e.key === 'Enter' || e.key === 'Tab') && SCAN.buf.length >= 6 && now - SCAN.last < 80 &&
       (SCAN.last - SCAN.first) / Math.max(1, SCAN.buf.length - 1) < 35) {
-    const code = SCAN.buf.trim(); SCAN.buf = '';
+    const code = SCAN.buf.trim(); SCAN.buf = ''; SLOW.buf = '';
     const inp = SCAN.input;
     // typing in a box of an open form (e.g. barcode box of the item form): keep the code there, don't close the form
     if (inp && (inp.dataset.scan === 'keep' || inp.closest('#modalBox'))) {
@@ -224,8 +235,14 @@ document.addEventListener('keydown', e => {
     if (inp) { inp.value = (inp.value || '').slice(0, SCAN.inputStart); inp.dispatchEvent(new Event('input')); }
     if (NP && SCAN.snap != null) { NP.val = SCAN.snap; NP.update(); }
     onScan(code);
+    return;
   }
+  // any other key (Enter, Backspace, Esc…) ends what was typed: the next keys start a new code.
+  // Shift / Ctrl / Alt do not: a scanner presses Shift for capital letters in the middle of a code.
+  if (!/^(Shift|Control|Alt|AltGraph|Meta|CapsLock)$/.test(e.key)) { SCAN.buf = ''; SLOW.buf = ''; }
 }, true);
+// a tap or click also starts a new code (typing before and after a click is never one barcode)
+document.addEventListener('pointerdown', () => { SCAN.buf = ''; SLOW.buf = ''; }, true);
 function flashScan(code) {
   const p = $('#scanPill'); if (!p) return;
   p.classList.add('flash'); p.querySelector('.lbl') && (p.querySelector('.lbl').textContent = code);
@@ -235,8 +252,10 @@ function onScan(code) {
   flashScan(code);
   DB.setKV('lastScan', code);
   if (S.screen === 'settings' && $('#scanTest')) { $('#scanTest').textContent = code; $('#scanTest').parentElement.classList.add('got'); beep(); return; }
-  const w = parseWeightLabel(code);
-  const p = w ? w.p : DB.all('products').find(x => x.barcode && x.barcode === code);
+  // an item's own barcode always wins; only then is the code read as a weight / scale label
+  const own = DB.all('products').find(x => x.barcode && x.barcode === code);
+  const w = own ? null : parseWeightLabel(code);
+  const p = own || (w && w.p);
   if (!p) { beepErr(); return unknownCode(code); }
   if (S.screen === 'stock') { if (modalOpen()) closeModal(); return itemDetail(p.id); }
   if (modalOpen()) closeModal();
@@ -263,6 +282,13 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (e.key === 'Escape') { e.preventDefault(); return ACT.close(); }
+  if (e.key === 'Tab') { // keep Tab inside the open dialog
+    const f = $$('#modalBox button:not([disabled]),#modalBox input:not([disabled]):not([type=hidden]),#modalBox select:not([disabled]),#modalBox textarea')
+      .filter(x => x.offsetParent !== null);
+    const i = f.indexOf(document.activeElement);
+    if (f.length && (e.shiftKey ? i <= 0 : i === -1 || i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+    return;
+  }
   const tg = e.target;
   if (!NP || (tg && tg.matches && tg.matches('input:not([type=checkbox]):not([type=radio]),textarea,select'))) return;
   const k = keyChar(e);
@@ -290,6 +316,10 @@ function download(name, text, type) {
 /* Excel cell: numbers stay numbers; text that starts like a formula (= + - @) is made harmless */
 const csvCell = v => {
   if (typeof v === 'number') return String(v);
+  if (v && typeof v === 'object') { // {text}: digits Excel must keep exactly (barcode, phone, HSN 0801), not turn into 2.9E+12
+    const s = String(v.text ?? '');
+    return /^\d+$/.test(s) ? '"=""' + s + '"""' : csvCell(s);
+  }
   let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 };

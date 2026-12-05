@@ -94,11 +94,17 @@ if (!is_dir($bdir)) @mkdir($bdir, 0775, true);
 $bf = "$bdir/pos-" . date('Y-m-d') . '.sqlite';
 if ($pushed && !file_exists($bf)) { try { $db->exec("VACUUM INTO " . $db->quote($bf)); } catch (Throwable $e) { /* old SQLite: skip */ } }
 
-$sel = $db->prepare('SELECT col, id, data FROM records WHERE shop = ? AND rev > ? ORDER BY rev');
+// changes newer than the device's last sync, oldest first; with "max" in parts (the device asks again while more = true)
+$max = min(max((int) ($body['max'] ?? 0), 0), 20000);
+$sel = $db->prepare('SELECT rev, col, id, data FROM records WHERE shop = ? AND rev > ? ORDER BY rev');
 $sel->execute([$shop, $since]);
 $outChanges = [];
+$more = false; $lastRev = $rev;
 while ($row = $sel->fetch(PDO::FETCH_ASSOC)) {
     if (isset($pushed[$row['col'] . '/' . $row['id']])) continue;
+    if ($max > 0 && count($outChanges) >= $max) { $more = true; break; }
     $outChanges[] = ['c' => $row['col'], 'r' => json_decode($row['data'], true)];
+    $lastRev = (int) $row['rev'];
 }
-out(200, ['ok' => true, 'rev' => $rev, 'changes' => $outChanges, 'time' => (int) round(microtime(true) * 1000)]);
+$sel->closeCursor();
+out(200, ['ok' => true, 'rev' => $more ? $lastRev : $rev, 'more' => $more, 'changes' => $outChanges, 'time' => (int) round(microtime(true) * 1000)]);

@@ -33,13 +33,18 @@
    to make a new item with it. Or open an item → Edit → click the **Barcode** box → scan.
 4. Works on every screen, no box needs to be selected, and also when Windows is set to a Gujarati or Hindi keyboard.
 5. The scanner must send **Enter** (or Tab) after the code — this is the factory default of almost all scanners.
+6. **Bluetooth or slow scanners** (they type more slowly than a USB scanner) also work: on any screen with no box selected,
+   or in the Sell search box. Codes of 8–14 digits are taken as a scan.
 
 ## 3b. Label printer (your own packets)
 1. Install the label printer driver (TSC, Zebra, TVS, Xprinter…) and create a paper size matching your labels (e.g. 50 × 25 mm).
 2. **Settings → Printer & bill → Label size** = the same size.
 3. **Stock → item → Print labels**: for loose items type the weight in each packet (e.g. 250 g) — the barcode carries the weight,
    so scanning it at the counter adds exactly that weight and price. For packet items the label has the item code and MRP.
-4. In the print window choose the label printer, paper size = label size, margins none. (Desktop app: "Print directly" uses the default printer.)
+4. In the print window choose the label printer, paper size = label size, margins none.
+5. **Desktop app:** Settings → Printer & bill → **Bill printer** = the thermal printer, **Label printer** = the label printer.
+   Then bills and labels each go to the right printer (with "Print directly", labels go without a print window and with the label size).
+6. Loose items need a **PLU** (number 1–99999) for weight labels; the POS gives one automatically the first time.
 
 ## 3c. Weighing scale with barcode stickers
 Many counter scales (Essae, Avery, Mettler…) print EAN-13 stickers: prefix + item number (PLU) + weight or price.
@@ -109,6 +114,14 @@ billing continues and changes upload later. The ☁️ dot: grey = off, green = 
 ## 6. Apps (Windows installer, Mac, Android, iPhone)
 See **[APPS.md](APPS.md)** — where to download, how to install, how to build.
 
+## 6b. Many items or customers at once (Excel)
+1. **Stock → Excel → Download for Excel** (or **Khata → Excel** for customers). Opens in Excel.
+2. Change prices / stock, or add new rows (name and sell price are enough for a new item). An empty cell keeps what the POS has.
+3. **File → Save As → CSV UTF-8 (Comma delimited)**.
+4. **Stock → Excel → Bring back from Excel** → choose the file → the POS says how many are new / changed / skipped.
+Items are matched by barcode or English name, customers by phone or name. Udhaar is taken only for new customers (the khata of
+existing customers never changes from Excel). Needs the owner PIN.
+
 ## 7. Problems & fixes
 | Problem | Fix |
 |---|---|
@@ -118,11 +131,14 @@ See **[APPS.md](APPS.md)** — where to download, how to install, how to build.
 | Gujarati / Hindi shows boxes | Windows 10+ has the fonts (Nirmala UI). On old PCs install Noto Sans Gujarati / Devanagari. |
 | Sync failed: Wrong password | Copy the password from the server window or `server/config.json`. After 10 wrong tries wait 10 minutes. |
 | Sync failed: Failed to fetch | Server not running, wrong address, firewall, or PC not on same Wi-Fi. Open `http://address:8080/api/ping` in browser — it should show `"ok":true`. |
-| Bill numbers repeated on 2 PCs | Set different Counter codes. |
+| Bill numbers repeated on 2 PCs | Settings → Online sync → give each PC its own **Counter code** (A, B…). The sync screen shows a warning when this happens. |
+| "Sukhameva POS is already open in another window" | The POS is open twice on this PC. Use the other window, or press **Use here** (the other one stops). |
 | PHP sync: "Set a password in config.php first" | Edit `server-php/config.php` and change the password. |
 | PHP sync: "Data folder is not writable" | In File Manager give `server-php` folder permission 755 (or 775) so PHP can create `data/`. |
 | Scanner types into the wrong place / nothing happens | Settings → Barcode & scale → scan into the test box. If nothing shows: the scanner is not sending Enter — set "Enter suffix" with the setup barcode in its manual. |
 | Scale sticker not recognised | Check prefix / PLU digits / weight-or-price in Settings, and that the item's PLU matches the scale's item number. |
 | Labels print on several pages / cut | Printer paper size must equal the label size; margins none; scale 100 %. |
-| Email not sent | Settings → Email reports → Send test email and read the message. Gmail needs an App Password, not the normal password. |
+| Email not sent | Settings → Email reports → Send test email and read the message. Gmail needs an App Password, not the normal password. Waiting emails are listed there (delete / Send now). |
+| Labels not printed: "PLU must be a number from 1 to 99999" | Stock → item → Edit → PLU: numbers only (e.g. 101). |
+| Excel file not understood | Download the file from the POS first, change it in Excel, then **Save As → CSV UTF-8 (Comma delimited)**. Keep the first row (headings). |
 | Forgot owner PIN | Open the browser console (F12) on the POS and run `CFG.pin='';saveCfg()` then reload. |

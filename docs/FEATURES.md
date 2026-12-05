@@ -1,10 +1,11 @@
-# Features — Sukhameva POS v2.0
+# Features — Sukhameva POS v2.1
 
 Works on Windows, Mac, Linux, Android, iPhone and in any modern browser. Fully offline. English · ગુજરાતી · हिन्दी.
 
 ## Start
 - First-run setup wizard: language → shop name / phone / UPI → printer size → sample dry-fruit items (26 with sample prices).
-- Owner PIN locks Report and Settings, cancel / return / delete.
+- Owner PIN locks Report and Settings, cancel / return / delete, Excel import. The PIN can be typed with any keyboard (૧૨૩ / १२३ / 123).
+- One POS window at a time on a PC (a second window waits, "Use here" moves it) — no double bill numbers.
 
 ## 🧾 Sell
 | Feature | Details |
@@ -13,10 +14,10 @@ Works on Windows, Mac, Linux, Android, iPhone and in any modern browser. Fully o
 | Categories & search | Dry fruits, dates, seeds, berries, roasted, gift box, other + own; search in any language, barcode or PLU |
 | Weight | Grams on number pad or quick 50 g … 5 kg; "₹200 worth" mode; special rate for one bill; weighing scale button |
 | Pieces | +/− stepper on the bill line |
-| **Barcode scanner** | USB scanner works on every screen with nothing clicked; Gujarati/Hindi keyboard layout OK; repeat scan adds 1 more |
+| **Barcode scanner** | USB scanner works on every screen with nothing clicked; Gujarati/Hindi keyboard layout OK; repeat scan adds 1 more; **slow / Bluetooth scanners** too (8–14 digits + Enter); an item's own barcode always wins |
 | **Weight labels** | Labels printed by this POS (28-PLU-weight) and weighing-scale stickers (prefix + PLU + weight or price) add the exact weight / price |
 | Unknown barcode | Offers to create a new item with that code |
-| Customer | Walk-in or pick/add (same phone = same customer); wholesale customers get wholesale rates automatically |
+| Customer | Walk-in or pick/add (same phone = same customer, also +91 / spaces / Gujarati digits); wholesale customers get wholesale rates automatically |
 | Discount | ₹ or %; round-off to the rupee; MRP savings shown ("You saved ₹X") |
 | **Payment** | Cash (tap notes ₹10–₹500, coins, Exact → change shown big), UPI (QR with amount), Card, Udhaar (part payment, limit warning), **Split** (cash + UPI + card, rest udhaar) |
 | Voice | Speaks total and change in the screen language |
@@ -33,7 +34,8 @@ Return slip shows positive amounts and "against bill".
 
 ## 📜 Bills
 Day-wise list, ◀ ▶ and date, search, filters (cash, UPI, card, udhaar, returns, cancelled), day totals.
-Bill window: preview, print, WhatsApp, **return items** (part or all; cash back or reduce udhaar; R-numbers), **cancel bill** (stock back).
+Bill window: preview, print, WhatsApp, **return items** (part or all, "Return everything"; cash back or reduce udhaar; R-numbers; never more money back than the bill),
+**cancel bill** (today's bills; stock back) — older bills are returned instead, so an already counted day never changes.
 
 ## 📦 Stock
 | Feature | Details |
@@ -47,31 +49,36 @@ Bill window: preview, print, WhatsApp, **return items** (part or all; cash back 
 | **Labels** | 50×25 / 38×25 / 50×30 / 75×50 mm; weight label for loose packs (barcode has the weight); EAN-13 / Code 128 codes verified with a barcode reader |
 | Lists | **Rate list** (print / WhatsApp), **change today's rates** for all items at once, **order list** of low items (print / WhatsApp to supplier) |
 | Alerts | low stock, expiry within 30 days, stock value |
-| Suppliers | total bought, paid, pending; pay supplier (galla or bank) |
+| Suppliers | total bought, paid, pending; pay supplier (galla or bank); **supplier ledger** with every purchase and payment, delete a wrong payment (PIN) |
+| **Excel** | download all items as a CSV (opens in Excel), change or add rows, bring the file back: new items made, prices / stock changed (empty cell = no change) |
 | History | every stock movement, delete wrong entry (PIN) |
 
 ## 👥 Khata
 Customers (name, phone, address, GSTIN, retail / wholesale, old udhaar, udhaar limit) · list by highest udhaar · total udhaar in market ·
-ledger with running balance · money received (cash / UPI) · WhatsApp reminder · **remind all** · warning before deleting a customer who owes money.
+ledger with running balance · money received (cash / UPI) · WhatsApp reminder · **remind all** · warning before deleting a customer who owes money ·
+**Excel**: udhaar list to Excel, add many customers (with their old udhaar) from Excel.
 
 ## 💸 Expense
-One-tap types (rent, salary, light, transport, tea, packing, repair, other) with note; today / month totals; month list.
+One-tap types (rent, salary, light, transport, tea, packing, repair, other) with note and **paid from galla or bank / UPI** (only galla cash lowers the cash in drawer); today / month totals; month list.
 
 ## 📊 Report
 Today / yesterday / 7 days / this month / last month / any dates · total sale, bills, returns, profit, **cash in drawer** ·
 money by cash / UPI / card · udhaar given / received · expenses · paid to suppliers · busy-hours or day-wise chart · "how profit is counted" ·
 item-wise sale & profit · top customers · low stock · Excel (bills, items).
-**Day close**: count notes & coins, expected vs counted, difference, cash kept for tomorrow.
-**Email report** now or **daily automatic** (desktop app via SMTP; browser/phone via sync server); offline outbox.
+**Day close**: count notes & coins, expected vs counted, difference, cash kept for tomorrow; **day close history** for any period (per counter).
+**Email report** now or **daily automatic** (desktop app via SMTP; browser/phone via sync server; one per day); offline outbox that waits longer after each failure, with a list to delete or send now.
 
 ## ⚙️ Settings
-Shop details & UPI · printer & bill (paper, language, auto/direct print, GST, QR, label size) · barcode & scale (scan test, scale stickers,
+Shop details & UPI · printer & bill (paper, language, auto/direct print, **bill printer & label printer** in the desktop app, GST, QR, label size) · barcode & scale (scan test, scale stickers,
 serial scale) · email reports (address, daily time, SMTP in desktop app, test email) · voice & sound · owner PIN & counter code ·
-backup / restore · online sync · about, run setup again, sample items, delete all.
+backup / restore · online sync (with counter code and a warning when two counters print the same bill numbers) · about, run setup again, sample items, delete all.
+Every number box takes Gujarati / Hindi digits.
 
 ## 📲 Apps & sync
 Windows installer & portable, Mac dmg, Linux AppImage / deb (Electron) · Android APK, iOS project (Capacitor) · built by GitHub Actions ·
-sync server in Node (LAN or cloud) or PHP (cPanel hosting) · PWA from the server works offline · newest change wins, deletes sync, daily server backups.
+sync server in Node (LAN or cloud) or PHP (cPanel hosting) · PWA from the server works offline · newest change wins, deletes sync, daily server backups ·
+big shops sync in parts (1000 up / 3000 down per request) · max 30 report emails per shop per hour on both servers.
 
 ## 🛡️ Quality
-181 automated checks across 6 browser/server suites + translation check (439 words × 3 languages) — see [TESTING.md](TESTING.md) and [AUDIT.md](AUDIT.md).
+259 automated checks across 7 browser/server suites + translation check (454 words × 3 languages), including 10 rules checked over
+random bills, returns and payments, and opening data made by v1.0 — see [TESTING.md](TESTING.md) and [AUDIT.md](AUDIT.md) (two full audits).

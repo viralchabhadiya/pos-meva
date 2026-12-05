@@ -16,7 +16,7 @@ RENDER.exp = function () {
     <div class="toolbar"><input type="month" id="expMonth" value="${S.expMonth}" aria-label="${t('this_month')}"></div>
     ${list.length ? `<div class="table-wrap"><table><thead><tr><th>${t('date')}</th><th>${t('type')}</th><th>${t('note')}</th><th class="n">${t('amount')}</th><th></th></tr></thead><tbody>
       ${list.map(e => { const d = EXP.find(x => x[0] === e.cat) || EXP[7]; return `<tr><td class="num">${fmtDate(e.date)}</td><td><span class="row" style="gap:8px">${ic(d[1], 'ic-sm')}${t('exp_' + d[0])}</span></td>
-        <td>${esc(e.note || '')}</td><td class="n"><b>${money(e.amt)}</b></td><td class="n"><button class="btn sm icon ghost" data-act="delExp" data-id="${e.id}" aria-label="${t('delete')}">${ic('trash-2', 'ic-sm')}</button></td></tr>`; }).join('')}
+        <td>${e.mode === 'bank' ? `<span class="badge info">${t('from_bank')}</span> ` : ''}${esc(e.note || '')}</td><td class="n"><b>${money(e.amt)}</b></td><td class="n"><button class="btn sm icon ghost" data-act="delExp" data-id="${e.id}" aria-label="${t('delete')}">${ic('trash-2', 'ic-sm')}</button></td></tr>`; }).join('')}
     </tbody></table></div>` : emptyBox('wallet', t('no_expense'))}`;
   $('#expMonth').addEventListener('change', e => { S.expMonth = e.target.value || ymd(Date.now()).slice(0, 7); RENDER.exp(); });
 };
@@ -24,10 +24,13 @@ function addExp(k) {
   const d = EXP.find(x => x[0] === k);
   askNumber({
     title: t('exp_' + k), icon: d[1], unit: '₹', quick: [[50, '₹50'], [100, '₹100'], [500, '₹500'], [1000, '₹1000']],
-    top: `<label class="field" style="margin-bottom:12px"><span>${t('note')} <small>${t('optional')}</small></span><input id="exNote"></label>`,
+    top: `<div class="seg" style="margin-bottom:10px"><button class="on" type="button" data-act="payFrom" data-m="cash">${ic('coins')}${t('from_galla')}</button><button type="button" data-act="payFrom" data-m="bank">${ic('smartphone')}${t('from_bank')}</button></div>
+      <label class="field" style="margin-bottom:12px"><span>${t('note')} <small>${t('optional')}</small></span><input id="exNote"></label>`,
     onOk: v => {
       if (!(v > 0)) return toast(t('enter_amount'), 'err');
-      DB.put('expenses', { id: uid(), date: Date.now(), cat: k, amt: r2(v), note: $('#exNote').value.trim() });
+      // paid from the galla (cash) lowers the cash expected in the drawer; paid from bank / UPI does not
+      const mode = ($('[data-act="payFrom"].on') || {}).dataset?.m || 'cash';
+      DB.put('expenses', { id: uid(), date: Date.now(), cat: k, amt: r2(v), mode, note: $('#exNote').value.trim() });
       closeModal(); beep(); toast(t('saved'), 'ok'); RENDER.exp();
     }
   });

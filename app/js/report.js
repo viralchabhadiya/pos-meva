@@ -9,7 +9,10 @@ function repRange() {
     case 'week': return [addDays(today, -6), addDays(today, 1)];
     case 'month': { const d = new Date(today); return [new Date(d.getFullYear(), d.getMonth(), 1).getTime(), addDays(today, 1)]; }
     case 'lmonth': { const d = new Date(today); return [new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime(), new Date(d.getFullYear(), d.getMonth(), 1).getTime()]; }
-    default: return [fromYmd(S.repFrom), addDays(fromYmd(S.repTo), 1)];
+    default: { // custom: dates picked the wrong way round still work
+      const a = fromYmd(S.repFrom), b = fromYmd(S.repTo);
+      return [Math.min(a, b), addDays(Math.max(a, b), 1)];
+    }
   }
 }
 RENDER.report = function () {
@@ -58,7 +61,7 @@ RENDER.report = function () {
           <div style="height:8px;border-radius:8px;background:var(--surface-2);margin-top:6px;overflow:hidden"><i style="display:block;height:100%;width:${Math.max(0, v / payTot * 100).toFixed(1)}%;background:${col}"></i></div></div>`).join('')}
         <div class="row between"><span class="row" style="gap:8px">${ic('book-open', 'ic-sm')}${t('udhaar_given')}</span><b class="num">${money(R.credit)}</b></div>
         <div class="row between"><span class="row" style="gap:8px">${ic('hand-coins', 'ic-sm')}${t('udhaar_recv')}</span><b class="num">${money(R.recv)}</b></div>
-        <div class="row between"><span class="row" style="gap:8px">${ic('wallet', 'ic-sm')}${t('nav_exp')}</span><b class="num">${money(R.exp)}</b></div>
+        <div class="row between"><span class="row" style="gap:8px">${ic('wallet', 'ic-sm')}${t('nav_exp')}${R.expCash !== R.exp ? ` <small class="muted">(${t('from_galla')} ${money(R.expCash)})</small>` : ''}</span><b class="num">${money(R.exp)}</b></div>
         ${R.supCash ? `<div class="row between"><span class="row" style="gap:8px">${ic('truck', 'ic-sm')}${t('paid_suppliers')}</span><b class="num">${money(R.supCash)}</b></div>` : ''}
         ${isToday ? `<div class="row between"><span class="row" style="gap:8px">${ic('coins', 'ic-sm')}${t('opening_cash')}</span><b class="num">${money(opening)}</b></div>` : ''}
       </div></div>
@@ -74,12 +77,25 @@ RENDER.report = function () {
         ${topC.length ? `<div class="table-wrap"><table><tbody>${topC.map(x => `<tr><td><div class="cell-item"><span class="avatar">${esc((x.name || '?')[0].toUpperCase())}</span><b>${esc(x.name)}</b></div></td><td class="n">${x.n} ${t('bills')}</td><td class="n"><b>${money(x.a)}</b></td></tr>`).join('')}</tbody></table></div>` : emptyBox('users', '—')}
         <h3 style="margin:16px 0 8px">${t('low_stock')}</h3>
         ${lows.length ? `<div class="chips">${lows.map(p => `<span class="badge ${(sm[p.id] || 0) <= 0 ? 'bad' : 'warn'}">${esc(pname(p))}: ${fmtQty(sm[p.id] || 0, isOnSale(p) ? 'pcs' : p.unit)}</span>`).join('')}</div>` : `<div class="notice">${ic('circle-check')}${t('all_ok')}</div>`}</div>
-    </div>`;
+    </div>
+    ${closeRows(from, to)}`;
   if (S.rep === 'custom') {
     $('#rFrom').addEventListener('change', e => { S.repFrom = e.target.value; RENDER.report(); });
     $('#rTo').addEventListener('change', e => { S.repTo = e.target.value; RENDER.report(); });
   }
 };
+
+/* galla count of every day closed in the period (all counters), newest first */
+function closeRows(from, to) {
+  const list = DB.all('closings').filter(c => fromYmd(c.day) >= from && fromYmd(c.day) < to).sort((a, b) => b.day.localeCompare(a.day) || (a.dev || '').localeCompare(b.dev || ''));
+  if (!list.length) return '';
+  const multi = list.some(c => c.dev);
+  return `<h3 class="section" style="margin-bottom:8px">${t('close_history')}</h3><div class="table-wrap"><table><thead><tr><th>${t('date')}</th>${multi ? `<th>${t('device_code')}</th>` : ''}
+    <th class="n">${t('expected_cash')}</th><th class="n">${t('counted')}</th><th class="n">${t('difference')}</th><th class="n">${t('keep_tomorrow')}</th></tr></thead><tbody>
+    ${list.map(c => `<tr><td class="num">${fmtDate(fromYmd(c.day))}</td>${multi ? `<td>${esc(c.dev || '—')}</td>` : ''}<td class="n">${money(c.expected)}</td><td class="n">${money(c.counted)}</td>
+      <td class="n"><span class="badge ${Math.abs(num(c.diff)) < 1 ? 'ok' : num(c.diff) < 0 ? 'bad' : 'info'}">${money(c.diff)}</span></td><td class="n">${money(c.keep)}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
 
 /* ---------- Excel (CSV) ---------- */
 function salesCsv(R) {
@@ -109,7 +125,7 @@ function reportMail(from, to) {
     <table style="width:100%;border-collapse:collapse;margin-bottom:16px">
       ${row('Total sale', money(R.total), 1)}${row('Bills', R.bills)}${row('Returns', R.returns ? money(R.retAmt) : '0')}
       ${row('Cash', money(R.cash))}${row('UPI', money(R.upi))}${row('Card', money(R.card))}
-      ${row('Udhaar given', money(R.credit))}${row('Udhaar received', money(R.recv))}${row('Expenses', money(R.exp))}
+      ${row('Udhaar given', money(R.credit))}${row('Udhaar received', money(R.recv))}${row('Expenses', money(R.exp) + (R.expCash !== R.exp ? ' (galla ' + money(R.expCash) + ')' : ''))}
       ${row('Wastage loss', money0(R.waste))}${row('Paid to suppliers', money(R.supPaid))}${row('Profit', money0(R.net), 1)}
       ${row('Cash in − cash out (drawer)', money(R.drawerIn))}</table>
     <h3 style="margin:0 0 6px">Top items</h3><table style="width:100%;border-collapse:collapse;margin-bottom:16px">
@@ -138,21 +154,21 @@ function dayClose() {
     title: t('day_close'), icon: 'coins',
     body: `<div class="grid2"><div><div class="table-wrap"><table><thead><tr><th>${t('note_coin')}</th><th class="n">${t('count')}</th><th class="n">${t('amount')}</th></tr></thead><tbody>
       ${DENOMS.map(d => `<tr><td><span class="note n${d >= 10 ? d : ''} ${d < 10 ? 'coin' : ''}" style="height:34px;width:84px;font-size:15px;display:inline-flex">₹${d}</span></td>
-        <td class="n"><input type="number" min="0" data-den="${d}" value="${cnt[d] || ''}" style="width:90px;text-align:right" inputmode="numeric"></td><td class="n" id="den${d}">—</td></tr>`).join('')}
+        <td class="n"><input autocomplete="off" data-den="${d}" value="${cnt[d] || ''}" style="width:90px;text-align:right" inputmode="numeric"></td><td class="n" id="den${d}">—</td></tr>`).join('')}
       </tbody></table></div></div>
       <div class="stack">
         <div class="kpi info"><span class="kic">${ic('coins')}</span><div><div class="k">${t('opening_cash')}</div><div class="v">${money(opening)}</div></div></div>
         <div class="kpi brand"><span class="kic">${ic('wallet')}</span><div><div class="k">${t('expected_cash')}</div><div class="v">${money(expected)}</div><small class="muted">${t('expected_help')}</small></div></div>
         <div class="kpi"><span class="kic">${ic('hand-coins')}</span><div><div class="k">${t('counted')}</div><div class="v" id="dcCount">₹0</div></div></div>
         <div class="change neutral" id="dcDiff"></div>
-        <label class="field"><span>${t('keep_tomorrow')}</span><input id="dcKeep" type="number" step="any" value="${old ? old.keep : ''}" placeholder="0"></label>
+        <label class="field"><span>${t('keep_tomorrow')}</span><input id="dcKeep" inputmode="decimal" autocomplete="off" value="${old ? old.keep : ''}" placeholder="0"></label>
         <label class="field"><span>${t('note')}</span><input id="dcNote" value="${esc(old ? old.note || '' : '')}"></label>
       </div></div>`,
     foot: `${btnCancel()}<button class="btn primary lg" data-act="dcSave">${ic('check')}${t('close_day')}</button>`
   }), 'wide');
   const upd = () => {
     let sum = 0;
-    for (const d of DENOMS) { const n = num(($(`[data-den="${d}"]`) || {}).value); sum += n * d; $('#den' + d).textContent = n ? money(n * d) : '—'; }
+    for (const d of DENOMS) { const n = Math.max(0, Math.floor(num(($(`[data-den="${d}"]`) || {}).value))); sum += n * d; $('#den' + d).textContent = n ? money(n * d) : '—'; }
     $('#dcCount').textContent = money(sum);
     const diff = r2(sum - expected), el = $('#dcDiff');
     el.className = 'change ' + (Math.abs(diff) < 1 ? '' : diff < 0 ? 'err' : 'neutral');
@@ -162,12 +178,13 @@ function dayClose() {
   $$('[data-den]').forEach(i => i.addEventListener('input', upd)); upd();
   ACT.dcSave = () => {
     const { sum, diff } = upd(), notes = {};
-    for (const d of DENOMS) { const n = num($(`[data-den="${d}"]`).value); if (n) notes[d] = n; }
+    for (const d of DENOMS) { const n = Math.max(0, Math.floor(num($(`[data-den="${d}"]`).value))); if (n) notes[d] = n; }
     const rec = old || { id: 'cl_' + ymd(day) + '_' + (CFG.dev || 'x'), day: ymd(day), dev: CFG.dev || '' };
-    Object.assign(rec, { date: Date.now(), opening, expected, counted: r2(sum), diff, notes, keep: num($('#dcKeep').value), note: $('#dcNote').value.trim(),
+    Object.assign(rec, { date: Date.now(), opening, expected, counted: r2(sum), diff, notes, keep: Math.max(0, r2(num($('#dcKeep').value))), note: $('#dcNote').value.trim(),
       sale: R.total, cash: R.cash, upi: R.upi, card: R.card });
     DB.put('closings', rec); closeModal(); toast(t('day_closed'), 'ok'); render();
-    if (CFG.mail.to && CFG.mail.auto) queueMail(reportMail(day, addDays(day, 1)), true);
+    // the day's report goes now; the daily automatic email then skips this day (no second copy)
+    if (CFG.mail.to && CFG.mail.auto && mailRoute() && DB.getKV('lastAutoMail', '') < ymd(day)) { DB.setKV('lastAutoMail', ymd(day)); queueMail(reportMail(day, addDays(day, 1)), true); }
   };
 }
 

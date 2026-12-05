@@ -149,6 +149,10 @@ tr.void td{color:var(--ink-3)}tr.void td .strike{text-decoration:line-through}
 .cell-item b{font-weight:600}
 .cell-item small{display:block;color:var(--ink-3);font-size:13px}
 td .acts{display:flex;gap:6px;justify-content:flex-end}
+/* ledgers (khata, supplier): on phones the date goes under the detail so the money columns fit */
+.ledger .dsub{display:none}
+@media (max-width:900px){.ledger .d{display:none}.ledger .dsub{display:block;margin-top:2px}.ledger th,.ledger td{padding:9px 8px}.ledger td:nth-child(2){min-width:130px}}
+
 
 /* ---------- product picture ---------- */
 .pic{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:26px;flex:none;
@@ -397,6 +401,14 @@ td .acts{display:flex;gap:6px;justify-content:flex-end}
   .kpi .k{font-size:13px}
   .toolbar .btn{flex:1 1 auto}
 }
+
+/* ---------- second window: "POS is open in another window" ---------- */
+.lockscreen{position:fixed;inset:0;z-index:120;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+.lockscreen .box{max-width:560px;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-2);
+  padding:32px 24px;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center}
+.lockscreen .box>.ic{color:var(--brand);width:48px;height:48px}
+.lockscreen h2{font-size:18px;line-height:1.5}
+.lockscreen h2 div+div{margin-top:6px;color:var(--ink-2)}
 
 /* ---------- print (receipt, labels, lists) ---------- */
 #print{display:none}

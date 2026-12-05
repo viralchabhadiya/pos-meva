@@ -84,6 +84,27 @@ fs.rmSync(DATA, { recursive: true, force: true });
     check('POS opens with no internet', await B.locator('.tile').count() === 26);
     await B.context().setOffline(false);
   }
+  // big shops: changes come in parts ("max" per answer, "more" = ask again), each record exactly once
+  {
+    const api = PHP ? 'http://localhost:8099/api/sync.php' : 'http://localhost:8099/api/sync';
+    const call = body => fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ shop: 'bigshop', key: 'secret1', ...body }) }).then(r => r.json());
+    const changes = []; for (let i = 0; i < 25; i++) changes.push({ c: 'expenses', r: { id: 'e' + i, date: i, cat: 'tea', amt: i + 1, updatedAt: 1000 + i } });
+    const up = await call({ since: 0, changes, max: 10 });
+    check('server takes 25 changes in one request', up.ok && up.more === false && up.changes.length === 0, up);
+    let since = 0, pages = 0; const got = [];
+    for (;;) { const j = await call({ since, changes: [], max: 10 }); pages++; got.push(...j.changes.map(x => x.r.id)); since = j.rev; if (!j.more || pages > 10) break; }
+    check('25 changes come back in 3 parts of ≤ 10, each once', pages === 3 && got.length === 25 && new Set(got).size === 25, { pages, n: got.length });
+    const old = await call({ since: 0, changes: [] });
+    check('old devices (no "max") still get everything at once', old.changes.length === 25 && !old.more);
+    // a device with many unsent bills (e.g. after a restore) sends them in parts
+    const n = await A.evaluate(async () => {
+      for (let i = 0; i < 2300; i++) DB.put('expenses', { id: 'bulk' + i, date: Date.now(), cat: 'other', amt: 1, mode: 'bank', note: '' });
+      await syncNow(true); return dirtyCount();
+    });
+    check('2300 unsent records go up in parts, nothing left', n === 0, n);
+    await B.evaluate(() => { SYNC_SIZE.page = 400; return syncNow(true); }); // receive in parts too
+    check('the other device receives all 2300 (in parts of 400)', await B.evaluate(() => DB.all('expenses').filter(e => e.id.startsWith('bulk')).length) === 2300);
+  }
   errors.push(...A.errors, ...B.errors);
   await browser.close(); srv.kill(); fake.close();
   process.exit(finish(errors));

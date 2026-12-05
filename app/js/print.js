@@ -13,15 +13,21 @@ function upiLink(amount, note) {
 const MODE_ICON = { cash: 'banknote', upi: 'smartphone', card: 'credit-card', credit: 'book-open', split: 'layers' };
 const modeName = m => t(m === 'credit' ? 'udhaar' : m === 'split' ? 'split' : m);
 
-/* put HTML in the print area and print (desktop app can print without the dialog) */
-function printHtml(html, cls, pageCss) {
+/* put HTML in the print area and print (desktop app can print without the dialog, on the printer chosen in Settings).
+ * kind 'label' = barcode labels: own printer and paper size (o.mm = [width, height]) */
+function printHtml(html, cls, pageCss, kind, o) {
   if (NATIVE.mobile) return false;
   const el = $('#print');
   el.innerHTML = (pageCss ? `<style>@media print{@page{${pageCss}}}</style>` : '') + html;
   el.className = cls || '';
   setTimeout(() => {
-    if (NATIVE.desktop) window.posDesktop.print({ silent: !!CFG.silentPrint }).catch(e => toast(String(e), 'err'));
-    else window.print();
+    if (NATIVE.desktop) {
+      const label = kind === 'label', dev = (CFG.printer || {})[label ? 'label' : 'bill'] || '';
+      const job = { silent: !!CFG.silentPrint && (!label || !!dev) }; // labels go silently only to a chosen label printer
+      if (dev) job.deviceName = dev;
+      if (label && o && o.mm) job.pageSize = { width: Math.round(o.mm[0] * 1000), height: Math.round(o.mm[1] * 1000) };
+      window.posDesktop.print(job).catch(e => toast(String(e.message || e), 'err'));
+    } else window.print();
   }, 80);
   return true;
 }
@@ -60,7 +66,7 @@ function billHtml(s) {
     ${s.round ? `<div class="tot"><span>${tl('round_off')}</span><span>${s.round * k > 0 ? '+' : ''}${r2(s.round * k).toFixed(2)}</span></div>` : ''}
     <div class="tot grand"><span>${tl(ret ? 'refund' : 'total')}</span><span>₹${r2(Math.abs(s.total)).toFixed(2)}</span></div>
     ${payLines}
-    ${s.given > s.total && !ret ? `<div class="tot"><span>${tl('cash_given')}</span><span>${r2(s.given).toFixed(2)}</span></div><div class="tot"><span>${tl('give_back')}</span><span>${r2(s.given - s.total).toFixed(2)}</span></div>` : ''}
+    ${!ret && num(s.given) > pays.cash + 0.001 ? `<div class="tot"><span>${tl('cash_given')}</span><span>${r2(s.given).toFixed(2)}</span></div><div class="tot"><span>${tl('give_back')}</span><span>${r2(num(s.given) - pays.cash).toFixed(2)}</span></div>` : ''}
     ${s.due > 0 ? `<div class="tot"><b>${tl('udhaar')}</b><b>${r2(s.due).toFixed(2)}</b></div>` : ''}
     ${s.due < 0 ? `<div class="tot"><span>${tl('udhaar_less')}</span><span>${r2(-s.due).toFixed(2)}</span></div>` : ''}
     ${s.cust && bal > 0 ? `<div class="tot"><span>${tl('total_udhaar')}</span><span>${r2(bal).toFixed(2)}</span></div>` : ''}
@@ -85,9 +91,14 @@ function billText(s) {
   if (CFG.footer) lines.push('', CFG.footer);
   return lines.join('\n');
 }
-function waOpen(phone, text) {
-  let p = String(phone || '').replace(/\D/g, '');
+/* phone for WhatsApp: any digits (also ૯૮… / ९८…), spaces, +91, a leading 0 → 91XXXXXXXXXX */
+function waPhone(phone) {
+  let p = digitsOnly(phone).replace(/^0+/, '');
   if (p.length === 10) p = '91' + p;
+  return p;
+}
+function waOpen(phone, text) {
+  const p = waPhone(phone);
   const url = 'https://wa.me/' + p + '?text=' + encodeURIComponent(text);
   if (NATIVE.mobile) location.href = url; else window.open(url, '_blank');
 }
@@ -100,14 +111,14 @@ function labelHtml(o) {
   return `<div class="lbl" style="width:${w}mm;height:${h}mm">
     <div class="l1"><span>${CFG.label.showShop ? esc(CFG.shop) : ''}</span><span>${esc(o.line2 || '')}</span></div>
     <div class="nm">${esc(o.name)}</div>
-    ${BARCODE.svg(o.code, { height: 30 })}<div class="code">${esc(o.code)}</div>
+    ${o.code ? BARCODE.svg(o.code, { height: 30 }) : ''}<div class="code">${esc(o.code || '—')}</div>
     <div class="l3"><span>${o.packed ? t('pkd') + ' ' + esc(o.packed) : ''}${o.best ? '<br>' + t('best_before') + ' ' + esc(o.best) : ''}</span>
       <span style="text-align:right">${o.mrp ? `<small>MRP ₹${r2(o.mrp)}</small><br>` : ''}<span class="pr">₹${r2(o.price)}</span></span></div></div>`;
 }
 function printLabels(list) {
   const [w, h] = LABEL_SIZES[CFG.label.size] || LABEL_SIZES['50x25'];
   if (NATIVE.mobile) { toast(t('labels_pc_only'), 'err'); return; }
-  printHtml(list.map(labelHtml).join(''), 'labels', `size:${w}mm ${h}mm;margin:0`);
+  printHtml(list.map(labelHtml).join(''), 'labels', `size:${w}mm ${h}mm;margin:0`, 'label', { mm: [w, h] });
 }
 
 /* ---------- simple printable list (rate list, order list) ---------- */
