@@ -1,10 +1,11 @@
 {
   "name": "sukhameva-pos",
   "productName": "Sukhameva POS",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Sukhameva POS - billing and stock for dry fruit shops",
   "author": "Sukhameva POS",
   "license": "MIT",
+  "homepage": "https://github.com/viralchabhadiya/pos-meva",
   "main": "main.js",
   "private": true,
   "scripts": {
@@ -51,7 +52,7 @@
       "target": ["AppImage", "deb"],
       "category": "Office",
       "icon": "build/icon.png",
-      "maintainer": "Sukhameva POS"
+      "maintainer": "Sukhameva POS <pos@sukhameva.invalid>"
     }
   }
 }

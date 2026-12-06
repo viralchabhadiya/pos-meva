@@ -8,7 +8,7 @@ Screens in **English · ગુજરાતી · हिन्दी** (switch an
 
 | Sell | Bills | Stock | Khata | Expense | Report | Settings |
 |---|---|---|---|---|---|---|
-| Tap item → grams or ₹; **USB / Bluetooth scanner** anywhere; cash by tapping notes, UPI QR, card, udhaar, split; hold; voice | reprint, WhatsApp, **return items**, cancel, filters | stock in, wastage, **make packets**, **barcode labels**, rate list, order list, **supplier ledger**, expiry, **Excel import** | udhaar ledger, money received, WhatsApp reminders, **udhaar list to Excel** | one-tap expenses (galla or bank) | profit, cash in drawer, **day close (galla count)** + history, Excel, **email report** | shop, **bill & label printer**, scanner & scale stickers, email, voice, PIN, backup, sync |
+| Tap item → grams or ₹; **USB / Bluetooth scanner** anywhere; cash by tapping notes, UPI QR, card, udhaar, split; hold; voice | reprint, WhatsApp, **return items**, cancel, filters | stock in, wastage, **make packets**, **barcode labels**, rate list, order list, **packing (all sizes)**, **sort broken / powder**, count stock, return to supplier, **supplier ledger**, expiry, **Excel import** | udhaar ledger, money received, WhatsApp reminders, **udhaar list to Excel** | one-tap expenses (galla or bank) | profit, cash in drawer, **day close (galla count)** + history, **loss & sorting**, Excel, **email report** | shop, **bill & label printer**, scanner & scale stickers, email, voice, PIN, backup, sync |
 
 ## 📲 Get it
 | Windows | Mac | Linux | Android | iPhone / iPad | No install |
@@ -44,7 +44,9 @@ Full guide: [docs/INSTALL.md](docs/INSTALL.md)
 | [docs/PRD.md](docs/PRD.md) | product requirements |
 | [docs/TECHNICAL.md](docs/TECHNICAL.md) | developers: code map, data model, sync, barcodes, email |
 | [docs/TESTING.md](docs/TESTING.md) | 8 automated test suites (259 checks) + shop checklist |
-| [docs/AUDIT.md](docs/AUDIT.md) | two full code audits: 62 findings fixed, 8 gaps closed, what is not verified yet |
+| [docs/AUDIT.md](docs/AUDIT.md) | three audits: 65 findings fixed, gaps closed, what is not verified yet |
+| [docs/HANDOFF.md](docs/HANDOFF.md) | full project memory — continue in another Claude account / project |
+| [docs/CODE-HISTORY.md](docs/CODE-HISTORY.md) | how much code changed in every commit and version |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | next ideas |
 | [CHANGELOG.md](CHANGELOG.md) | what changed |
 | [CLAUDE.md](CLAUDE.md) | project memory / rules for future development |

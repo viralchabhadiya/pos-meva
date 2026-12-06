@@ -32,11 +32,15 @@ Languages: English (default), Gujarati, Hindi — every visible word goes throug
 13. Returns can never exceed the bill (`returnLeft`, `refundLeft`); only today's bills can be cancelled. Keep the 10 rules in
     `tests/audit.test.js` (random bills) passing — they are the money / stock / udhaar equations of the whole POS.
 14. One POS window per PC (`TAB` in main.js). A window that gave way must not write (`DB.write` checks `TAB.lost`).
+15. Stock flows (v2.2): moves of one action share a `ref`; packing / opening / sorting keep the total kg; every loss is a `waste` move
+    with a reason (valued at buy price); a damaged return is a return + a `waste` move (`ref` = return id). See docs/design/v2.2-stock-flows.md.
+16. Every new feature: design doc in `docs/design/`, tests, AUDIT section, CHANGELOG, docs, training (3 languages), then
+    `git add -A && node tools/code-history.js` before committing. `docs/HANDOFF.md` is the memory for a new Claude — keep it current.
 
 ## Code map
 `js/core.js` data & all maths · `js/ui.js` shell, dialogs, number pad, PIN, **scanner capture**, keyboard · `js/print.js` bill / labels / lists ·
 `js/sell.js` sell, cart, qty, customer, hold, payment · `js/bills.js` bills, returns, cancel · `js/stock.js` items, stock in/out, packets,
-labels, suppliers & ledger, rate & order lists · `js/khata.js` · `js/excel.js` CSV read, Excel download / import · `js/expense.js` ·
+labels, suppliers & ledger, rate & order lists · `js/khata.js` · `js/excel.js` CSV read, Excel download / import · `js/stockflow.js` packing, open packets, sort, count, supplier return, loss · `js/expense.js` ·
 `js/report.js` report, day-close history, CSV, email content, day close · `js/settings.js` settings, printers, outbox, backup/restore, setup wizard ·
 `js/sync.js` sync in parts, email outbox with back-off, daily email · `js/main.js` start-up, one-window rule.
 Details and data model: docs/TECHNICAL.md.

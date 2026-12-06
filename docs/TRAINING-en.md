@@ -60,6 +60,18 @@ Whole bill wrong? **Cancel bill** (owner PIN) — only for **today's** bills. An
 ### 9. Wastage
 **Stock** → item → **Wastage** → reason (dried / damaged / insects) → kg.
 
+### 10a. Packing many sizes (e.g. 50 kg kaju)
+**Stock** → Kaju → **Packing** → type how many packets of each size (200 g, 250 g, 500 g, 1 kg…). A new size? Tap **+ 300 g** (or type grams + Add).
+If some kaju spilled, write it in **Packing loss**. **Save** → loose kaju goes down, packets go up, labels print. Need loose again? Packet → **Open packets**.
+
+### 10b. Broken pieces, powder, dust
+**Stock** → Akhrot → **Sort** → broken pieces (grams), powder (grams), dust / bhusa (grams) → **Save**. Broken pieces and powder become their own
+items (sell them cheaper by weight). Tin looks empty but POS shows some left? **Count stock** → type what is really there (0) → the rest is booked as loss.
+
+### 10c. Goods coming back
+From a bill: **Return items** → for each item **Good** (back to stock) or **Damaged** (loss) → **Cash / UPI / Less udhaar** → expiry date if you know it → Save.
+No bill? **Bills → Return without bill**. Bad maal to the supplier? Stock → item → **Return to supplier**.
+
 ### 10. Make packets and labels
 **Stock** → a packet item like "Kaju 250g Pack" → **Make packets** → how many → loose kaju goes down, packets go up, labels print.
 Packed loose stock by hand? Item → **Print labels** → weight in each packet → print. Scanning the label at the counter = exact weight & price.
@@ -76,6 +88,7 @@ Paid from the bank or by UPI (rent, salary)? First tap **Bank / UPI** — then t
 **Settings → Backup → Backup now** → keep the file on a pen drive or Google Drive.
 
 ## For the owner
+- **Loss report:** Report → This month → "Loss & sorting": how much of each item was lost and why.
 - **Today's rates:** Stock → **Rate list** → **Change rates** → all prices on one screen → Save. Share the rate list on WhatsApp.
 - **Order list:** Stock → **Order list** → low items → WhatsApp to the supplier.
 - **New item:** Stock → **New item** → name (English required), kg / piece, price, MRP, buy price, stock, photo / picture → Save.

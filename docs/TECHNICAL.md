@@ -28,6 +28,7 @@ fonts (Hind, OFL).
 | `js/stock.js` | items, item window, item form (packs), stock in / wastage, make packets, labels, suppliers & supplier ledger, history, rate list, change rates, order list |
 | `js/khata.js` | customers, ledger, money received, reminders |
 | `js/excel.js` | CSV reader (`parseCsv`), Excel download / bring back for items and customers (`XLS`, `xlsImport`) |
+| `js/stockflow.js` | v2.2: packing station (`packDialog`, `newPackItem`, `packSave`), open packets (`unpackDialog`), sort / grade (`sortDialog`, `newByProduct`), count stock, return to supplier (`supReturn`), loss report numbers (`lossRows`) — design in docs/design/v2.2-stock-flows.md |
 | `js/expense.js` | expenses |
 | `js/report.js` | report screen, day close history, CSV, email report content, day close |
 | `js/settings.js` | settings sections (incl. printer choice, outbox list), backup / restore, first-run wizard |
@@ -41,11 +42,11 @@ All records: `id`, `updatedAt` (ms), `_d` (1 = not uploaded yet), `deleted` (sof
 
 | Store | Fields |
 |---|---|
-| `products` | `name{en,gu,hi}`, `cat`, `unit` (`kg`/`pcs`), `price`, `wprice`, `mrp`, `cost`, `gst`, `hsn`, `barcode`, `plu`, `shelf` (days), `icon`, `img`, `opening`, `low`, `active`, `sort`, `combo[{pid,q}]`, `packMode` (`pre`/`onsale`) |
-| `sales` | `no`, `kind` (`return`), `ret` (original bill id), `date`, `items[{pid,nm,icon,u,q,r,a,c,g,tx,hsn,mrp,cb}]`, `sub`, `disc`, `round`, `total`, `mode` (`cash/upi/card/credit/split`), `pays{cash,upi,card}`, `paid`, `due`, `given`, `bal` (customer udhaar after this bill), `cust`, `custName`, `custGst`, `tax`, `dev` |
+| `products` | `name{en,gu,hi}`, `cat`, `unit` (`kg`/`pcs`), `price`, `wprice`, `mrp`, `cost`, `gst`, `hsn`, `barcode`, `plu`, `shelf` (days), `icon`, `img`, `opening`, `low`, `active`, `sort`, `combo[{pid,q}]`, `packMode` (`pre`/`onsale`), `parent` (packet / by-product of), `size` (packet grams), `byKind` (`broken`/`powder`) |
+| `sales` | `no`, `kind` (`return`), `ret` (original bill id), `date`, `items[{pid,nm,icon,u,q,r,a,c,g,tx,hsn,mrp,cb,cond,exp}]` (`cond` `ok`/`waste` and `exp` on returned lines; `ret` empty = return without bill; UPI refund = negative `pays.upi`), `sub`, `disc`, `round`, `total`, `mode` (`cash/upi/card/credit/split`), `pays{cash,upi,card}`, `paid`, `due`, `given`, `bal` (customer udhaar after this bill), `cust`, `custName`, `custGst`, `tax`, `dev` |
 | `customers` | `name`, `phone`, `addr`, `gstin`, `type` (`retail`/`wholesale`), `opening`, `limit`, `created` |
 | `payments` | `cust`, `amt`, `mode` (`cash`/`upi`), `date`, `note` — udhaar received |
-| `stock` | `pid`, `type` (`in`/`waste`/`adjust`/`pack`), `qty` (±), `date`, `rate`, `amount`, `supplier`, `paid`, `payMode` (`cash` = from galla / `bank`), `exp`, `reason`, `ref`, `note` |
+| `stock` | `pid`, `type` (`in`/`waste`/`adjust`/`pack`/`unpack`/`grade`/`sret` = return to supplier); waste `reason` also `expired`/`packing`/`sort`/`returned`/`count`; `qty` (±), `date`, `rate`, `amount`, `supplier`, `paid`, `payMode` (`cash` = from galla / `bank`), `exp`, `reason`, `ref`, `note` |
 | `expenses` | `cat`, `amt`, `date`, `note`, `mode` (`cash` = from galla, default / `bank`) |
 | `supay` | `sup`, `amt`, `mode` (`cash`/`bank`), `date`, `note` |
 | `closings` | `day` (YYYY-MM-DD), `dev`, `opening`, `expected`, `counted`, `diff`, `keep`, `notes{500:n,…}`, `sale`, `cash`, `upi`, `card`, `note` |
@@ -63,6 +64,16 @@ A return can never take back more than is left: `returnLeft(bill)` per line (lin
 - Both are cached until `DB.ver` changes (every save, load, restore, sync).
 - Profit = Σ total − GST − Σ (unit cost × qty) − expenses − wastage × full unit cost.
 - Cash expected in drawer = opening cash (this counter's last day-close "keep") + cash in bills (incl. negative refunds) + udhaar received in cash − expenses paid from galla − supplier payments from galla.
+
+## Stock flows (v2.2)
+- Packing: per size `pack +N` (packet) and `pack −N×kg` (loose), one `ref`; loss → `waste` reason `packing`. Open packets: `unpack`.
+- Sort: `grade −kg` (loose) / `grade +kg` (by-product, made on first use with `parent`, `byKind`, buy price of the loose item); dust → `waste` reason `sort`.
+- Count stock: shortage → `waste` reason `count`, extra → `adjust`.
+- Return: damaged lines → after the return record, `waste` reason `returned` with `ref` = return id (gift-box contents for boxes made at sale);
+  cancelling the bill deletes returns and moves with those `ref`s.
+- Return to supplier: `sret` (qty −, `amount`, `supplier`) → `supplierTotals` lowers `buy`; ledger row.
+- `lossRows(from, to)`: per loose root item (packets ×kg, by-products under `parent`): bought (`in` + `sret`), sold (net of returns),
+  by-products made, waste by reason, loss ₹ at buy price, loss % = waste ÷ bought.
 
 ## Barcodes
 - Item codes made by the POS: `29` + 10 digits + EAN check digit.

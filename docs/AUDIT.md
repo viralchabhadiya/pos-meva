@@ -1,9 +1,70 @@
 # Audit report — Sukhameva POS
 
-Two full audits so far. Newest first.
+Three audits so far. Newest first.
+
+- [Third audit — v2.2.0 stock flows (6 Dec 2026)](#third-audit--v220-stock-flows-6-dec-2026): new packing / returns / sorting features checked; 3 issues found and fixed while building.
 
 - [Second audit — v2.1.0 (5 Dec 2026)](#second-audit--v210-5-dec-2026): 32 bugs fixed, 8 gaps closed, new test suite with random invariants.
 - [First audit — v2.0.0 (4 Dec 2026)](#first-audit--v200-4-dec-2026): 30 bugs fixed.
+
+# Third audit — v2.2.0 stock flows (6 Dec 2026)
+
+**Asked by the owner:** check whether packets of many sizes, returns (stock, galla, expiry) and broken / powder / dust losses exist;
+design them properly, build, test, audit, document; plus a handoff pack and code-change history.
+
+## What existed and what was missing (checked before building)
+| Need | Before v2.2 | Gap → built |
+|---|---|---|
+| 50 kg loose → 200 / 250 / 300 / 500 g / 1 kg packets + loose | One packet item per size made by hand, "Make packets" one size at a time | Packing window for all sizes, "+ size", packing loss, all labels at once; Open packets |
+| Returned goods → stock, galla, expiry | Return from a bill: stock back, cash / less udhaar | Damaged items were going back into sellable stock; UPI refunds lowered the galla; no expiry; no return without bill; no return to supplier → all built |
+| Broken pieces, powder, dust | Only "wastage" | Sort / grade into by-product items, dust as loss, Count stock, Loss & sorting report |
+
+## How it was checked
+1. Design first (docs/design/v2.2-stock-flows.md), then the owner's three stories as an automated test (`tests/stockflow.test.js`, 45 checks)
+   with the exact numbers (50 kg kaju → 130 packets + 5.95 kg loose; refund ₹420 by UPI with the galla unchanged; 50 kg akhrot → 48 sold,
+   1.5 kg broken / powder, 0.5 kg loss = 1 %, ₹490).
+2. The random test now also packs, opens packets, sorts, counts stock, returns damaged / by UPI / without bill / to the supplier.
+   4 extra runs × 500 steps (≈ 960 bills, 390 returns): all 12 rules held, incl. 2 new ones: every damaged return has its loss move;
+   packing / opening / sorting never change the total kg.
+3. All earlier suites re-run (e2e, audit, native, barcode, smtp, sync Node / PHP).
+4. Screens looked at in screenshots (packing window, return window, loss report).
+
+## Findings while building (all fixed)
+| # | Sev. | Problem | Fix |
+|---|---|---|---|
+| C-1 | Medium | Loss % was first counted on what was *sold*: kaju packed into packets but not sold yet showed **68.8 % loss** (real: 1.4 %). | Loss % = waste ÷ bought in the period (÷ sold + waste + broken/powder when nothing was bought). |
+| C-2 | Low | "Sort" was offered on broken pieces / powder themselves (would make "Broken Broken"). | Only on first-quality loose items. |
+| C-3 | Low | CI: Linux app build failed (electron-builder needs `homepage`). | Added. Windows / Mac / Android / iOS were already building. |
+
+## Checked and fine
+- Galla: cash refunds lower the cash in drawer, UPI refunds do not; supplier returns do not touch the galla (credit note).
+- Stock: damaged return = +qty (return) and −qty (loss) → sellable stock unchanged, loss valued at buy price in profit and wastage.
+- Gift boxes made at sale time: a damaged return writes off the items inside.
+- Cancel a bill → its returns and their loss moves go too (no orphan loss).
+- Sync: all new data are normal records (stock moves, products, returns) — no server change, older apps ignore unknown fields.
+- Old returns (before 2.2) have no condition → treated as "good", as before.
+
+## Known limits (new)
+- No lot / batch tracking: expiry and cost are per stock-in or per return, not per lot; FIFO is on the roadmap.
+- If two counters add the same packet size at the same moment, two items of that size can appear (rename / hide one).
+- Return to supplier records a credit note only; if the supplier pays cash back, enter it as a supplier payment with a minus note
+  (or simply reduce the next payment).
+- By-products take the loose item's buy price at the time of sorting.
+
+## Evidence (last run)
+```
+i18n.check   PASS — 508 words × en / gu / hi
+e2e          PASS — 95 checks
+audit        PASS — 57 checks  (+ 4 random runs × 500 steps with the new flows)
+stockflow    PASS — 45 checks
+native       PASS — 23 checks
+barcode      PASS — 12 checks
+smtp         PASS — 24 checks
+sync (Node)  PASS — 25 checks
+sync (PHP)   PASS — 23 checks
+```
+
+---
 
 # Second audit — v2.1.0 (5 Dec 2026)
 

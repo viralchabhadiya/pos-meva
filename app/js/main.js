@@ -1,7 +1,7 @@
 /* Sukhameva POS — start up. */
 'use strict';
 
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 Object.assign(ACT, { syncNow: () => syncNow() });
 
 /* ---------- one POS window at a time ----------

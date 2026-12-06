@@ -58,7 +58,7 @@ function billHtml(s) {
     ${s.custGst ? `<div>GSTIN: ${esc(s.custGst)}</div>` : ''}
     ${s.deleted ? `<div class="c" style="font-size:16px;font-weight:700">*** ${tl('cancelled')} ***</div>` : ''}
     <hr><table><tr><th>${tl('item')}</th><th class="n">${tl('qty')}</th><th class="n">${tl('rate')}</th><th class="n">${tl('amount')}</th></tr>
-    ${s.items.map(it => `<tr><td>${esc(iname(it, L))}${num(it.mrp) > num(it.r) ? `<br><small>MRP ${r2(it.mrp)}</small>` : ''}${s.tax && it.hsn ? `<br><small>HSN ${esc(it.hsn)}</small>` : ''}</td>
+    ${s.items.map(it => `<tr><td>${esc(iname(it, L))}${it.cond === 'waste' ? `<br><small>${tl('cond_damaged')}</small>` : ''}${num(it.mrp) > num(it.r) ? `<br><small>MRP ${r2(it.mrp)}</small>` : ''}${s.tax && it.hsn ? `<br><small>HSN ${esc(it.hsn)}</small>` : ''}</td>
       <td class="n">${fq(it.q * k, it.u)}</td><td class="n">${r2(it.r)}</td><td class="n">${r2(it.a * k).toFixed(2)}</td></tr>`).join('')}
     </table><hr>
     <div class="tot"><span>${tl('subtotal')}</span><span>${r2(s.sub * k).toFixed(2)}</span></div>

@@ -1,10 +1,10 @@
 /* Offline cache when the POS is opened from the sync server (http/https) — e.g. on a phone or tablet.
  * Not used when the POS is opened as a file or inside the desktop / mobile app. */
-const CACHE = 'sukhameva-v2.1.0';
+const CACHE = 'sukhameva-v2.2.0';
 const FILES = [
   './', './index.html', './style.css', './fonts.css', './i18n.js', './manifest.json', './icon.png', './icon.svg',
   './lib/qrcode.js', './lib/icons.js', './lib/barcode.js',
-  './js/core.js', './js/ui.js', './js/print.js', './js/sell.js', './js/bills.js', './js/stock.js', './js/khata.js', './js/excel.js',
+  './js/core.js', './js/ui.js', './js/print.js', './js/sell.js', './js/bills.js', './js/stock.js', './js/khata.js', './js/excel.js', './js/stockflow.js',
   './js/expense.js', './js/report.js', './js/settings.js', './js/sync.js', './js/main.js',
   './fonts/hind-latin-400-normal.woff2', './fonts/hind-latin-500-normal.woff2', './fonts/hind-latin-600-normal.woff2', './fonts/hind-latin-700-normal.woff2',
   './fonts/hind-devanagari-400-normal.woff2', './fonts/hind-devanagari-500-normal.woff2', './fonts/hind-devanagari-600-normal.woff2', './fonts/hind-devanagari-700-normal.woff2',

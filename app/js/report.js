@@ -78,7 +78,7 @@ RENDER.report = function () {
         <h3 style="margin:16px 0 8px">${t('low_stock')}</h3>
         ${lows.length ? `<div class="chips">${lows.map(p => `<span class="badge ${(sm[p.id] || 0) <= 0 ? 'bad' : 'warn'}">${esc(pname(p))}: ${fmtQty(sm[p.id] || 0, isOnSale(p) ? 'pcs' : p.unit)}</span>`).join('')}</div>` : `<div class="notice">${ic('circle-check')}${t('all_ok')}</div>`}</div>
     </div>
-    ${closeRows(from, to)}`;
+    ${closeRows(from, to)}${lossCard(from, to)}`;
   if (S.rep === 'custom') {
     $('#rFrom').addEventListener('change', e => { S.repFrom = e.target.value; RENDER.report(); });
     $('#rTo').addEventListener('change', e => { S.repTo = e.target.value; RENDER.report(); });
@@ -95,6 +95,21 @@ function closeRows(from, to) {
     ${list.map(c => `<tr><td class="num">${fmtDate(fromYmd(c.day))}</td>${multi ? `<td>${esc(c.dev || '—')}</td>` : ''}<td class="n">${money(c.expected)}</td><td class="n">${money(c.counted)}</td>
       <td class="n"><span class="badge ${Math.abs(num(c.diff)) < 1 ? 'ok' : num(c.diff) < 0 ? 'bad' : 'info'}">${money(c.diff)}</span></td><td class="n">${money(c.keep)}</td></tr>`).join('')}
     </tbody></table></div>`;
+}
+
+/* loss: wastage, sorting dust, broken pieces and powder per loose item (packets counted in kg under their item) */
+function lossCard(from, to) {
+  const rows = lossRows(from, to);
+  if (!rows.length) return '';
+  const tot = rows.reduce((a, x) => a + x.loss, 0);
+  return `<h3 class="section" style="margin-bottom:8px">${t('loss_report')} <small class="muted">· ${t('loss_total')} ${money0(tot)}</small></h3>
+    <div class="table-wrap"><table><thead><tr><th>${t('product')}</th><th class="n">${t('bought')}</th><th class="n">${t('sold')}</th><th class="n">${t('by_made')}</th>
+      <th class="n">${t('wastage')}</th><th class="n">${t('loss_pct')}</th><th class="n">${t('loss_rs')}</th></tr></thead><tbody>
+    ${rows.map(x => { const p = DB.get('products', x.pid); return `<tr><td><div class="cell-item">${pic(p)}<div><b>${esc(pname(p))}</b>
+        <small>${Object.entries(x.why).filter(([, v]) => v > 0).map(([k, v]) => t('w_' + k) + ' ' + fmtQty(v, 'kg')).join(' · ')}</small></div></div></td>
+      <td class="n">${x.bought ? fmtQty(x.bought, 'kg') : '—'}</td><td class="n">${fmtQty(x.sold, 'kg')}</td><td class="n">${x.by ? fmtQty(x.by, 'kg') : '—'}</td>
+      <td class="n"><b>${fmtQty(x.waste, 'kg')}</b></td><td class="n"><span class="badge ${x.pct >= 5 ? 'bad' : x.pct >= 2 ? 'warn' : 'ok'}">${x.pct}%</span></td><td class="n">${money0(x.loss)}</td></tr>`; }).join('')}
+    </tbody></table></div><p class="muted" style="margin-top:6px">${t('loss_help')}</p>`;
 }
 
 /* ---------- Excel (CSV) ---------- */

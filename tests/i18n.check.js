@@ -13,7 +13,7 @@ for (const m of code.matchAll(/\b(?:t|tl)\('([a-zA-Z0-9_]+)'/g)) if (!m[1].endsW
 const dynamic = ['nav_sell', 'nav_bills', 'nav_stock', 'nav_cust', 'nav_exp', 'nav_report', 'nav_settings',
   'cat_dry', 'cat_dates', 'cat_seeds', 'cat_berry', 'cat_roast', 'cat_gift', 'cat_other',
   'exp_rent', 'exp_salary', 'exp_light', 'exp_transport', 'exp_tea', 'exp_packing', 'exp_repair', 'exp_other',
-  'w_dry_loss', 'w_damaged', 'w_pest', 'w_other', 'cash', 'upi', 'card', 'udhaar', 'split',
+  'w_dry_loss', 'w_damaged', 'w_pest', 'w_other', 'w_expired', 'w_packing', 'w_sort', 'w_returned', 'w_count', 'by_broken', 'by_powder', 'cash', 'upi', 'card', 'udhaar', 'split',
   'shop_info', 'printer', 'barcode_scale', 'email_reports', 'voice_sound', 'security', 'backup', 'sync', 'about',
   'stock_in', 'wastage', 'adjust', 'packing', 'return', 'bill', 'edit_customer', 'new_customer', 'packet', 'gift_box', 'lock', 'locked'];
 for (const k of dynamic) used.add(k);

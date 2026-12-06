@@ -6,7 +6,11 @@ Done in v2.0: hold bills, returns, multi-item labels, weighing-scale stickers, s
 Done in v2.1: supplier ledger, day-close history, Excel import / export, expense paid from bank, bill & label printer choice, Bluetooth scanners,
 one window per PC, sync in parts, PHP email limit.
 
-## Next (v2.2)
+Done in v2.2: packing station (many sizes), open packets, returns good/damaged with UPI refund and expiry, return without bill,
+return to supplier, sort into broken / powder, count stock, loss & sorting report.
+
+## Next (v2.3)
+- **Lot / batch tracking** (each stock-in a lot: own cost, expiry, loss per lot; FIFO).
 - **Archive old years** (keep the last 2 years in memory, older bills in a separate file) — for very busy shops after many years.
 - Purchase entry for many items at once (one supplier bill), with GST input.
 - Batch-wise stock with FIFO and per-batch cost and expiry.

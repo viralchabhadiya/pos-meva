@@ -261,12 +261,17 @@ function supplierTotals() {
   const m = {};
   const g = n => m[n] || (m[n] = { name: n, buy: 0, paid: 0, last: 0 });
   for (const s of DB.all('stock')) if (s.type === 'in' && s.supplier) { const x = g(s.supplier); x.buy += num(s.amount); x.paid += num(s.paid); x.last = Math.max(x.last, s.date); }
+  // goods sent back to the supplier lower what is owed (credit note)
+  for (const s of DB.all('stock')) if (s.type === 'sret' && s.supplier) { const x = g(s.supplier); x.buy -= num(s.amount); x.last = Math.max(x.last, s.date); }
   for (const p of DB.all('supay')) g(p.sup).paid += num(p.amt);
   return Object.values(m).map(x => ({ ...x, due: r2(x.buy - x.paid) })).sort((a, b) => b.due - a.due);
 }
 function expiryAlerts() {
   const sm = stockMap(), soon = addDays(Date.now(), 30), seen = {};
-  return DB.all('stock').filter(s => (s.type === 'in' || s.type === 'pack') && s.qty > 0 && s.exp && fromYmd(s.exp) <= soon && (sm[s.pid] || 0) > 0)
+  const list = DB.all('stock').filter(s => (s.type === 'in' || s.type === 'pack') && s.qty > 0 && s.exp).map(s => ({ pid: s.pid, exp: s.exp }));
+  // goods that came back in good condition with their expiry date
+  for (const s of DB.all('sales')) if (isReturn(s)) for (const it of s.items) if (it.exp && it.cond !== 'waste') list.push({ pid: it.pid, exp: it.exp });
+  return list.filter(s => fromYmd(s.exp) <= soon && (sm[s.pid] || 0) > 0)
     .sort((a, b) => fromYmd(a.exp) - fromYmd(b.exp))
     .filter(s => (seen[s.pid + s.exp] ? false : (seen[s.pid + s.exp] = 1)));
 }

@@ -1,6 +1,6 @@
 # PRD — Sukhameva POS
 
-**Version:** 2.1 · **Date:** 5 Dec 2026 · **Status:** Built (v2.1.0) — audited twice, see AUDIT.md
+**Version:** 2.2 · **Date:** 6 Dec 2026 · **Status:** Built (v2.2.0) — audited three times, see AUDIT.md
 
 ## 1. Problem
 Small dry fruit shops sell most items **loose by weight** (250 g kaju, "₹200 ka badam"), give **udhaar** to known customers,
@@ -52,6 +52,11 @@ on the shop's existing Windows PC, and that answers the owner's daily questions:
 - Expenses paid from galla or bank; bill printer and label printer in the desktop app; slow / Bluetooth scanners
 - Safety: one POS window per PC, returns never above the bill, old bills returned instead of cancelled, Gujarati / Hindi digits in every box,
   sync in parts for big shops, email retries that slow down
+
+### Added in v2.2 (owner's stock stories — docs/design/v2.2-stock-flows.md)
+- Packing station (all packet sizes from one loose item at once, packing loss, open packets)
+- Returns: good / damaged, cash / UPI / udhaar refund, expiry, without bill, to supplier
+- Sort / grade into broken pieces & powder, count stock, loss & sorting report
 
 ### Not yet (see ROADMAP)
 Batch-wise FIFO costing, purchase invoices with tax credit, e-invoice / e-way bill, SMS, loyalty points,

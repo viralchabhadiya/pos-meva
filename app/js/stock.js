@@ -65,14 +65,20 @@ function itemDetail(id) {
         ${isCombo(p) ? `<div class="muted">${ic('layers', 'ic-sm')} ${p.combo.map(c => esc(pname(DB.get('products', c.pid))) + ' ' + fmtQty(c.q, (DB.get('products', c.pid) || {}).unit)).join(' + ')}</div>` : ''}</div></div>
       <div class="atiles">
         ${isOnSale(p) ? '' : p.packMode === 'pre' ? tile('makePackets', 'package-plus', t('make_packets'), t('make_packets_help')) : tile('stockIn', 'package-plus', t('stock_in'), t('stock_in_help'))}
+        ${isLoose(p) ? tile('packStation', 'boxes', t('packing_station'), t('packing_tile_help')) : ''}
+        ${p.packMode === 'pre' && isCombo(p) ? tile('unpack', 'package', t('open_packets'), t('open_packets_tile')) : ''}
+        ${isLoose(p) && !p.byKind ? tile('sortGrade', 'tag', t('sort_grade'), t('sort_tile_help')) : ''}
         ${isOnSale(p) ? '' : tile('stockOut', 'package-minus', t('wastage'), t('wastage_help'))}
+        ${isOnSale(p) ? '' : tile('countStock', 'clipboard-list', t('count_stock'), t('count_tile_help'))}
+        ${isOnSale(p) || p.packMode === 'pre' ? '' : tile('supReturn', 'rotate-ccw', t('sup_return'), t('sup_return_help'))}
         ${tile('labels', 'barcode', t('print_labels'), p.unit === 'kg' ? t('labels_help_kg') : t('labels_help'))}
         ${tile('editProd', 'pencil', t('edit_product'), '')}
       </div>
       ${moves.length ? `<h3 style="margin:18px 0 8px">${t('stock_history')}</h3><div class="table-wrap"><table><tbody>${moves.map(moveRow).join('')}</tbody></table></div>` : ''}`
   }), 'mid');
 }
-const MOVE = { in: ['package-plus', 'stock_in'], waste: ['package-minus', 'wastage'], out: ['package-minus', 'wastage'], adjust: ['pencil', 'adjust'], pack: ['layers', 'packing'] };
+const MOVE = { in: ['package-plus', 'stock_in'], waste: ['package-minus', 'wastage'], out: ['package-minus', 'wastage'], adjust: ['pencil', 'adjust'], pack: ['layers', 'packing'],
+  unpack: ['package', 'open_packets'], grade: ['tag', 'sort_grade'], sret: ['rotate-ccw', 'sup_return'] };
 function moveRow(m) {
   const p = DB.get('products', m.pid), d = MOVE[m.type] || ['package', m.type];
   return `<tr><td class="num">${fmtDate(m.date)}</td><td><span class="row" style="gap:6px">${ic(d[0], 'ic-sm')}${t(d[1])}</span>
@@ -93,7 +99,7 @@ function stockMove(pid, kind) {
         <label class="field"><span>${t('supplier')}</span><input id="smSup" list="supList"><datalist id="supList">${supplierTotals().map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></label>
         <label class="field"><span>${t('paid_now')} (₹)</span><input id="smPaid" inputmode="decimal" autocomplete="off" placeholder="${t('blank_full')}"><div class="seg" style="margin-top:8px"><button type="button" data-act="payFrom" data-m="cash">${ic('coins')}${t('from_galla')}</button><button class="on" type="button" data-act="payFrom" data-m="bank">${ic('smartphone')}${t('from_bank')}</button></div></label>
         <label class="field"><span>${t('expiry')} <small>${t('optional')}</small></span><input id="smExp" type="date" style="width:100%"></label></div>`
-      : `<div class="seg">${['dry_loss', 'damaged', 'pest', 'other'].map((r, i) => `<button class="${i ? '' : 'on'}" data-act="wReason" data-r="${r}">${t('w_' + r)}</button>`).join('')}</div>
+      : `<div class="seg">${['dry_loss', 'damaged', 'pest', 'expired', 'other'].map((r, i) => `<button class="${i ? '' : 'on'}" data-act="wReason" data-r="${r}">${t('w_' + r)}</button>`).join('')}</div>
         <label class="field" style="margin-bottom:12px"><span>${t('note')}</span><input id="smNote"></label>`,
     hint: v => v ? fmtQty(v, p.unit) + (kind === 'in' && num(($('#smRate') || {}).value) ? ' = ' + money(v * num($('#smRate').value)) : '') : '',
     onOk: v => {
@@ -328,6 +334,10 @@ function supLedger(name) {
     const p = DB.get('products', s.pid);
     rows.push({ date: s.date, icon: 'package-plus', txt: `${esc(pname(p))} · ${fmtQty(s.qty, p ? p.unit : 'kg')}${num(s.rate) ? ' × ' + money(s.rate) : ''}${num(s.paid) ? ' · ' + t(s.payMode === 'cash' ? 'from_galla' : 'from_bank') : ''}`,
       plus: num(s.amount), minus: num(s.paid) });
+  }
+  for (const s of DB.all('stock')) if (s.type === 'sret' && s.supplier === name) {
+    const p = DB.get('products', s.pid);
+    rows.push({ date: s.date, icon: 'rotate-ccw', txt: `${t('sup_return')} · ${esc(pname(p))} · ${fmtQty(-s.qty, p ? p.unit : 'kg')}${s.note ? ' · ' + esc(s.note) : ''}`, plus: -num(s.amount), minus: 0 });
   }
   for (const x of DB.all('supay')) if (x.sup === name) rows.push({ date: x.date, icon: 'send', txt: `${t('pay')} · ${t(x.mode === 'cash' ? 'from_galla' : 'from_bank')}${x.note ? ' · ' + esc(x.note) : ''}`, plus: 0, minus: num(x.amt), payId: x.id });
   rows.sort((a, b) => a.date - b.date);

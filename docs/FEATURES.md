@@ -1,4 +1,4 @@
-# Features — Sukhameva POS v2.1
+# Features — Sukhameva POS v2.2
 
 Works on Windows, Mac, Linux, Android, iPhone and in any modern browser. Fully offline. English · ગુજરાતી · हिन्दी.
 
@@ -52,6 +52,15 @@ Bill window: preview, print, WhatsApp, **return items** (part or all, "Return ev
 | Suppliers | total bought, paid, pending; pay supplier (galla or bank); **supplier ledger** with every purchase and payment, delete a wrong payment (PIN) |
 | **Excel** | download all items as a CSV (opens in Excel), change or add rows, bring the file back: new items made, prices / stock changed (empty cell = no change) |
 | History | every stock movement, delete wrong entry (PIN) |
+| **Packing** | from one loose item make packets of all sizes at once (200 g, 250 g, 300 g, 500 g, 1 kg…); **+ size** makes the packet item (3-language name, price, barcode); packing loss; labels for all; **open packets** back to loose |
+| **Sort / grade** | broken pieces and powder become their own cheaper items; dust / bhusa booked as loss |
+| **Count stock** | weigh what is really there: shortage = loss, extra = correction |
+| **Return to supplier** | bad maal back: stock down, supplier due down (credit note) |
+
+## ↩️ Returns
+From a bill (part / all / "Return everything") or **without the bill** (find or scan items) · each item **Good → back to stock** or
+**Damaged → loss** · refund **cash (galla) / UPI-bank / less udhaar** · **expiry date** of returned goods → expiry alerts ·
+never more money back than the bill · return slip with R-number.
 
 ## 👥 Khata
 Customers (name, phone, address, GSTIN, retail / wholesale, old udhaar, udhaar limit) · list by highest udhaar · total udhaar in market ·
@@ -79,6 +88,10 @@ Windows installer & portable, Mac dmg, Linux AppImage / deb (Electron) · Androi
 sync server in Node (LAN or cloud) or PHP (cPanel hosting) · PWA from the server works offline · newest change wins, deletes sync, daily server backups ·
 big shops sync in parts (1000 up / 3000 down per request) · max 30 report emails per shop per hour on both servers.
 
+## 📉 Loss & sorting report
+Report → any period: per loose item bought, sold (packets in kg), broken / powder made, wastage with reasons
+(dried, damaged, insects, expired, packing loss, sorting dust, returned damaged, count shortage), loss %, loss ₹.
+
 ## 🛡️ Quality
-259 automated checks across 7 browser/server suites + translation check (454 words × 3 languages), including 10 rules checked over
+Over 300 automated checks across 8 browser/server suites + translation check (454 words × 3 languages), including 10 rules checked over
 random bills, returns and payments, and opening data made by v1.0 — see [TESTING.md](TESTING.md) and [AUDIT.md](AUDIT.md) (two full audits).

@@ -3,6 +3,52 @@
 All notable changes. Format: newest first. Versions follow `MAJOR.MINOR.PATCH`
 (the number is also in `APP_VERSION` in `app/js/main.js` and in the Settings footer).
 
+## Code change per version
+How much of the code base changed (from git; every commit in [docs/CODE-HISTORY.md](docs/CODE-HISTORY.md), made by `node tools/code-history.js`).
+
+| Version | Date | Files changed | Lines added | Lines removed | Code base after (lines) |
+|---|---|---|---|---|---|
+| 2.2.0 | 2026-12-06 | 35 | ≈ 1,350 | ≈ 45 | ≈ 11,200 |
+| 2.1.0 | 2026-12-05 | 48 | 1,359 | 222 | 9,906 |
+| 2.0.0 | 2026-12-04 | 72 | 4,962 | 2,464 | 8,769 |
+| 1.1.0 | 2026-12-04 | 44 | 7,131 | 129 | 6,281 |
+| 1.0.0 | 2026-12-04 | 30 | 5,392 | 0 | 5,358 |
+
+## [2.2.0] — 2026-12-06
+
+Three stock stories from the owner, built end to end (design: docs/design/v2.2-stock-flows.md). Same data — older versions upgrade by themselves.
+Code: see docs/CODE-HISTORY.md (made from git for every commit).
+
+### New — packets from loose ("50 kg kaju → 200 g, 250 g, 300 g, 500 g, 1 kg + loose")
+- **Packing** (Stock → loose item): all packet sizes of the item in one window; type how many of each; **+ size** makes the packet
+  item at once (names in 3 languages, price = loose price × weight, own barcode); packing loss (spilled / dust) as wastage;
+  labels for all packets in one print; loose stock left shown live.
+- **Open packets** (Stock → packet): packets back to loose stock.
+
+### New — goods coming back
+- Customer return: each item **Good → back to stock** or **Damaged → loss** (not sellable again, counted in wastage).
+- Refund **Cash (galla) / UPI-Bank (galla untouched) / Less udhaar**; **expiry date** of returned goods → Expiry alerts.
+- **Return without bill** (Bills screen, owner PIN): find or scan items, quantity, rate.
+- **Return to supplier** (Stock → item): stock goes down, the supplier's due goes down (credit note), shown in the supplier ledger.
+- Cancelling a bill also removes its returns and their damaged-goods loss.
+
+### New — broken pieces, powder, dust ("50 kg akhrot, 48 kg sold well, 2 kg bhusa / powder / tukda")
+- **Sort / grade** (Stock → loose item): broken pieces and powder become their own items (sold cheaper; made on first use with
+  suggested 60 % / 40 % price), dust / bhusa is booked as loss.
+- **Count stock**: weigh what is really there; shortage = loss (reason "count shortage"), extra = correction.
+- Wastage reasons: + Expired; automatic reasons: packing loss, sorting dust, returned damaged, count shortage.
+- **Loss & sorting report** (Report, any period): per loose item — bought, sold (packets counted in kg), broken / powder made,
+  wastage with reasons, loss %, loss ₹.
+
+### Fixed
+- Linux app build (CI) failed: `homepage` missing in desktop/package.json.
+
+### Tests & docs
+- New `tests/stockflow.test.js` (45 checks: the three stories); random-invariant test now also packs, opens packets, sorts, counts,
+  returns damaged / by UPI / without bill / to supplier, and checks 2 new rules (damaged returns are a loss; packing and sorting keep the kg).
+- New `docs/HANDOFF.md` (full project memory for another Claude account), `docs/CODE-HISTORY.md` + `tools/code-history.js`,
+  `docs/design/v2.2-stock-flows.md`; AUDIT third section; training in 3 languages.
+
 ## [2.1.0] — 2026-12-05
 
 Second full audit: everything checked again, 32 bugs fixed, 8 gaps closed (details: docs/AUDIT.md). Same data — v1 and v2 upgrade automatically.

@@ -19,10 +19,11 @@ const PAGE_HELPERS = () => {
       closeModal();
       return DB.all('sales').find(s => s.no === no) || null;
     },
-    ret(id, qs, mode) { // qs: quantity per line (null = all that is left)
+    ret(id, qs, mode, conds) { // qs: quantity per line (null = all that is left); conds: 'ok' / 'waste' per line
       returnBill(id);
       RET.lines.forEach((l, i) => { const q = qs ? qs[i] : l.max; l.q = Math.max(0, Math.min(q == null ? l.max : q, l.max)); });
       if (mode) RET.mode = mode;
+      if (conds) RET.lines.forEach((l, i) => { l.cond = conds[i] || 'ok'; });
       if (!RET.lines.some(l => l.q > 0)) { closeModal(); RET = null; return null; }
       const before = DB.all('sales').length; saveReturn(); closeModal();
       return DB.all('sales').length > before ? DB.all('sales').sort((a, b) => b.date - a.date)[0] : null;
@@ -244,9 +245,22 @@ const PAGE_HELPERS = () => {
       } else if (r < 0.82) {
         const bills = DB.all('sales').filter(s => !isReturn(s) && refundLeft(s) > 0); if (!bills.length) continue;
         const s = pick(bills), left = returnLeft(s);
-        T.ret(s.id, rnd() < 0.3 ? null : left.map(x => (rnd() < 0.5 ? Math.round(x * rnd() * 1000) / 1000 : 0)), s.cust && rnd() < 0.5 ? 'credit' : 'cash');
+        T.ret(s.id, rnd() < 0.3 ? null : left.map(x => (rnd() < 0.5 ? Math.round(x * rnd() * 1000) / 1000 : 0)), s.cust && rnd() < 0.4 ? 'credit' : rnd() < 0.5 ? 'upi' : 'cash',
+          left.map(() => (rnd() < 0.3 ? 'waste' : 'ok')));
       } else if (r < 0.9) DB.put('payments', { id: uid(), date: Date.now(), cust: pick(custs), amt: Math.floor(rnd() * 300) + 1, mode: rnd() < 0.5 ? 'cash' : 'upi' });
-      else if (r < 0.96) DB.put('stock', { id: uid(), date: Date.now(), pid: pick(loose), type: rnd() < 0.5 ? 'in' : 'waste', qty: (rnd() < 0.5 ? 1 : -1) * Math.round(rnd() * 3000) / 1000 });
+      else if (r < 0.96) { // v2.2 stock flows through their own screens
+        const f = rnd(), pid = pick(loose), have = stockMap()[pid] || 0;
+        if (f < 0.25) DB.put('stock', { id: uid(), date: Date.now(), pid, type: rnd() < 0.5 ? 'in' : 'waste', qty: (rnd() < 0.5 ? 1 : -1) * Math.round(rnd() * 3000) / 1000 });
+        else if (f < 0.45 && have > 1) { // packing session: maybe a new size, a few packets, a little loss
+          PK = null; if (rnd() < 0.4) newPackItem(DB.get('products', pid), pick([100, 200, 250, 300, 500, 1000]));
+          packDialog(pid); $$('[data-pn]').forEach(i => { i.value = String(Math.floor(rnd() * 4)); }); $('#pkLoss').value = String(Math.floor(rnd() * 30)); packSave();
+        } else if (f < 0.55) { const x = DB.all('products').find(q => q.packMode === 'pre' && isCombo(q) && (stockMap()[q.id] || 0) >= 1); if (x) { unpackDialog(x.id); NP.val = '1'; NP.ok(); } }
+        else if (f < 0.7 && have > 0.5) { sortDialog(pid); $('#so_broken').value = String(Math.floor(rnd() * 200)); $('#so_powder').value = String(Math.floor(rnd() * 100)); $('#so_waste').value = String(1 + Math.floor(rnd() * 100));
+          if ($('#sop_broken')) $('#sop_broken').value = '500'; if ($('#sop_powder')) $('#sop_powder').value = '300'; sortSave(pid); }
+        else if (f < 0.8) { countStock(pid); NP.val = String(Math.max(0, Math.round(have * 1000) - Math.floor(rnd() * 80))); NP.ok(); }
+        else if (f < 0.9 && have > 0.3) { supReturn(pid); $('#srSup').value = 'Fuzz Traders'; $('#srRate').value = '500'; NP.val = '0.2'; NP.ok(); }
+        else { NB = { lines: [{ pid, u: 'kg', q: 0.1, raw: '100', r: 900, cond: rnd() < 0.5 ? 'waste' : 'ok' }], mode: rnd() < 0.5 ? 'upi' : 'cash', exp: '' }; drawNoBill(); nbSave(); }
+      }
       else { const s = DB.all('sales').filter(x => !isReturn(x) && x.date >= dayStart(Date.now())).pop(); if (s) ACT.cancelBill({ dataset: { id: s.id } }), CONFIRM_CB && ACT.confirmYes(); }
       closeModal();
     }
@@ -276,6 +290,14 @@ const PAGE_HELPERS = () => {
     const R = calcReport(0, Date.now() + 864e5);
     if (!near(R.cash + R.upi + R.card + R.credit, R.total, 0.05)) bad.push(['cash+upi+card+udhaar≠total', R.cash + R.upi + R.card + R.credit, R.total]);
     if (R.bills + R.returns !== sales.length) bad.push(['bill count']);
+    // v2.2: every damaged returned line has its loss move; packing / unpacking / sorting moves of one action keep the total kg
+    for (const s of sales) if (isReturn(s)) for (const it of s.items) if (it.cond === 'waste' && !DB.all('stock').some(m => m.ref === s.id && m.type === 'waste')) bad.push(['damaged return without loss', s.no]);
+    const refs = {};
+    for (const m of DB.all('stock')) if (m.ref && (m.type === 'pack' || m.type === 'unpack' || m.type === 'grade')) {
+      const x = DB.get('products', m.pid), kg = !x ? 0 : isCombo(x) ? m.qty * x.combo.reduce((a, c) => a + num(c.q), 0) : x.unit === 'kg' ? m.qty : 0;
+      refs[m.ref] = (refs[m.ref] || 0) + kg;
+    }
+    for (const k in refs) if (Math.abs(refs[k]) > 1e-6) bad.push(['packing / sorting changed total kg', k, refs[k]]);
     if (new Set(sales.map(s => s.no)).size !== sales.length) bad.push(['same bill number twice']);
     return { bad, bills: R.bills, returns: R.returns };
   }, FUZZ);
