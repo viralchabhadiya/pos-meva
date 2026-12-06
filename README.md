@@ -45,6 +45,7 @@ Full guide: [docs/INSTALL.md](docs/INSTALL.md)
 | [docs/TECHNICAL.md](docs/TECHNICAL.md) | developers: code map, data model, sync, barcodes, email |
 | [docs/TESTING.md](docs/TESTING.md) | 8 automated test suites (259 checks) + shop checklist |
 | [docs/AUDIT.md](docs/AUDIT.md) | three audits: 65 findings fixed, gaps closed, what is not verified yet |
+| [START.md](START.md) | naye Claude account mein shuru karne ke steps (Hinglish) |
 | [docs/HANDOFF.md](docs/HANDOFF.md) | full project memory — continue in another Claude account / project |
 | [docs/CODE-HISTORY.md](docs/CODE-HISTORY.md) | how much code changed in every commit and version |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | next ideas |
